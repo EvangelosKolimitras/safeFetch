@@ -1,0 +1,34 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+concurrency:
+  group: release
+permissions:
+  contents: read
+jobs:
+  publish:
+    # Waits for a reviewer, once the environment has one: see RELEASING.md
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Says who publishes, to npm and to JSR: there is no token to steal
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      # Publishing without a token takes npm 11.5.1 or later, which comes with Node 24
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: bun install --frozen-lockfile
+      - run: bun run release check "$GITHUB_REF_NAME"
+      - run: bun run check
+      - run: bun run release publish
+      - run: bunx jsr publish
+        working-directory: packages/core
