@@ -1,0 +1,16 @@
+{
+  "name": "@safefetch/core",
+  "version": "0.0.0",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./check": "./src/check.ts",
+    "./endpoint": "./src/endpoint.ts",
+    "./upload": "./src/upload.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "publish": {
+    "include": ["src", "README.md", "LICENSE", "jsr.json"],
+    "exclude": ["!README.md", "!LICENSE"]
+  }
+}

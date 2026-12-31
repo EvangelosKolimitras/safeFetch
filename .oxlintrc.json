@@ -3,7 +3,7 @@
   "options": { "typeAware": true },
   "plugins": ["typescript", "unicorn", "import"],
   "jsPlugins": [{ "name": "safefetch", "specifier": "./packages/oxlint-plugin/src/index.ts" }],
-  "ignorePatterns": ["dist", "packages/oxlint-plugin/test/files", "packages/oxlint-plugin/test/project"],
+  "ignorePatterns": ["dist", "packages/oxlint-plugin/test/files", "packages/oxlint-plugin/test/project", "scripts/docs/setup.ts"],
   "rules": {
     "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
     "unicorn/consistent-function-scoping": "off",

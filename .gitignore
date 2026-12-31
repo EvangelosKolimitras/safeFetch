@@ -5,3 +5,6 @@ coverage/
 *.tsbuildinfo
 *.tgz
 .DS_Store
+# Written by the build
+packages/*/README.md
+packages/*/LICENSE

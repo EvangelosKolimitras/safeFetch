@@ -1,5 +1,7 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "composite": true, "noEmit": true, "lib": ["ES2024"], "types": ["bun"], "tsBuildInfoFile": "node_modules/.cache/tools.tsbuildinfo" },
-  "include": ["scripts"]
+  "include": ["scripts"],
+  // What the samples of the docs are checked with
+  "exclude": ["scripts/docs/setup.ts"]
 }

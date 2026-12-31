@@ -88,6 +88,13 @@ interface Entry {
  * A `fetch()` for tests. A request nobody set up makes the test fail with a
  * message, and retries don't wait.
  *
+ * @example
+ * ```ts
+ * const mock = mockFetch();
+ * const api = createClient({ baseUrl: "/api", fetch: mock });
+ * mock.on("GET /users/:id").reply(404);
+ * ```
+ *
  * @param options - `origin`: where relative URLs belong when the test has no page; `"http://localhost"` when left out
  */
 export function mockFetch(options: { readonly origin?: string } = {}): MockFetch {

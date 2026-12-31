@@ -2,47 +2,60 @@
  * What gets published, used the way an app does: pack it, install it into an
  * empty project, type-check that with and without the strictest flags, and run
  * it under Node and Bun, with endpoints that the packed generator wrote.
- * Then set up the lint rules there with
- * `safefetch init`, and see that oxlint finds exactly the mistakes marked in
- * `packages/oxlint-plugin/test/project`.
+ * Set up the lint rules with `safefetch init`, and see that oxlint finds
+ * exactly the mistakes marked in `packages/oxlint-plugin/test/project`. And
+ * type-check, test and bundle the example app. What doesn't depend on each
+ * other runs at the same time.
  */
 import { cp, mkdir, realpath, rm, symlink } from "node:fs/promises";
 
 const root = new URL("..", import.meta.url).pathname;
 const app = `${root}.cache/package-test`;
+const OXLINT_CONFIG = `import { defineConfig } from "oxlint";
+import safefetch from "oxlint-plugin-safefetch/recommended.json" with { type: "json" };
+export default defineConfig({ extends: [safefetch] });
+`;
 
-function run(what: string, command: readonly string[], cwd: string): string {
-  const done = Bun.spawnSync([...command], { cwd });
-  const out = done.stdout.toString() + done.stderr.toString();
-  if (done.exitCode !== 0) {
-    console.error(`✗ ${what}\n${out}`);
+async function run(what: string, command: readonly string[], cwd: string): Promise<string> {
+  const began = performance.now();
+  const done = Bun.spawn([...command], { cwd, stdout: "pipe", stderr: "pipe" });
+  const [out, err, code] = await Promise.all([new Response(done.stdout).text(), new Response(done.stderr).text(), done.exited]);
+  if (code !== 0) {
+    console.error(`✗ ${what}\n${out}${err}`);
     process.exit(1);
   }
-  console.log(`✓ ${what}`);
-  return out;
+  console.log(`✓ ${what} (${((performance.now() - began) / 1000).toFixed(1)} s)`);
+  return out + err;
 }
 
-run("builds", ["bun", "scripts/build.ts"], root);
+await run("builds", ["bun", "scripts/build.ts"], root);
 await rm(app, { recursive: true, force: true });
 await mkdir(`${app}/node_modules`, { recursive: true });
-for (const [folder, name] of [["core", "safefetch"], ["oxlint-plugin", "oxlint-plugin-safefetch"], ["openapi", "safefetch-openapi"]] as const) {
+const NAMES = { core: "safefetch", "oxlint-plugin": "oxlint-plugin-safefetch", openapi: "safefetch-openapi" };
+await Promise.all(Object.entries(NAMES).map(async ([folder, name]) => {
   const to = `${app}/packed/${name}`;
   await mkdir(to, { recursive: true });
-  run(`packs ${name}`, ["bun", "pm", "pack", "--destination", to], `${root}packages/${folder}`);
+  await run(`packs ${name}`, ["bun", "pm", "pack", "--destination", to], `${root}packages/${folder}`);
   const tarball = [...new Bun.Glob("*.tgz").scanSync(to)][0];
   if (tarball === undefined) throw new Error("No tarball");
-  run(`unpacks ${name}`, ["tar", "-xzf", tarball], to);
+  await run(`unpacks ${name}`, ["tar", "-xzf", tarball], to);
+  for (const file of ["README.md", "LICENSE"]) if (!await Bun.file(`${to}/package/${file}`).exists()) throw new Error(`${name} is packed without its ${file}`);
   await cp(`${to}/package`, `${app}/node_modules/${name}`, { recursive: true });
-}
+}));
 
-await Bun.write(`${app}/package.json`, JSON.stringify({ name: "app", type: "module" }));
-await symlink(await realpath(`${root}packages/openapi/node_modules/yaml`), `${app}/node_modules/yaml`);
-await cp(`${root}packages/openapi/test/files`, app, { recursive: true });
-await rm(`${app}/shop.gen.ts`);
-run("writes endpoints in Node", ["node", "node_modules/safefetch-openapi/dist/cli.js", "shop.yaml", "-o", "shop.ts", "--brand", "UserId"], app);
-if (await Bun.file(`${app}/shop.ts`).text() !== await Bun.file(`${root}packages/openapi/test/files/shop.gen.ts`).text()) throw new Error("The packed generator writes something else than its tests expect");
+await Promise.all([usesPackages(), lints(".oxlintrc.json", undefined), lints("oxlint.config.ts", OXLINT_CONFIG), runsExample()]);
 
-await Bun.write(`${app}/app.ts`, `
+/** An app with every entry. */
+async function usesPackages(): Promise<void> {
+
+  await Bun.write(`${app}/package.json`, JSON.stringify({ name: "app", type: "module" }));
+  await symlink(await realpath(`${root}packages/openapi/node_modules/yaml`), `${app}/node_modules/yaml`);
+  await cp(`${root}packages/openapi/test/files`, app, { recursive: true });
+  await rm(`${app}/shop.gen.ts`);
+  await run("writes endpoints in Node", ["node", "node_modules/safefetch-openapi/dist/cli.js", "shop.yaml", "-o", "shop.ts", "--brand", "UserId"], app);
+  if (await Bun.file(`${app}/shop.ts`).text() !== await Bun.file(`${root}packages/openapi/test/files/shop.gen.ts`).text()) throw new Error("The packed generator writes something else than its tests expect");
+
+  await Bun.write(`${app}/app.ts`, `
 import { bearer, createClient, safeFetch, type Result } from "safefetch";
 import { mockFetch } from "safefetch/testing";
 import { upload } from "safefetch/upload";
@@ -126,7 +139,7 @@ export async function kinds(url: string): Promise<string> {
 // @ts-expect-error a GET has no body
 export const wrong = () => safeFetch("/x", { json: {} });
 `);
-await Bun.write(`${app}/run.mjs`, `
+  await Bun.write(`${app}/run.mjs`, `
 import { createServer } from "node:http";
 import { described, kinds, main, mocked, shared, streams, uploads } from "./app.js";
 const counts = {};
@@ -169,55 +182,58 @@ server.closeAllConnections();
 if (said !== "Ada, Not Found: timeout timeout aborted timeout parse network invalid-request ok, Grace 2, /a!,1 /a,1 /b!,1 /b,1 /counts,1, tick1#1 tick11#2 5 network Ada Grace 45/45, invalid-request, Ada No 3 ?ids=1%2C2") throw new Error(said);
 `);
 
-const shared = { target: "ES2023", module: "NodeNext", types: [], lib: ["ES2023", "DOM", "DOM.Iterable"], skipLibCheck: false };
-const configs = {
-  "with strict alone": { ...shared, strict: true, noEmit: true },
-  "with the strictest flags": { ...shared, strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noPropertyAccessFromIndexSignature: true, verbatimModuleSyntax: true, isolatedDeclarations: false },
-};
-for (const [name, compilerOptions] of Object.entries(configs)) {
-  await Bun.write(`${app}/tsconfig.json`, JSON.stringify({ compilerOptions, files: ["app.ts"] }));
-  run(`type-checks ${name}`, ["bunx", "tsc", "-p", app], root);
+  const shared = { target: "ES2023", module: "NodeNext", types: [], lib: ["ES2023", "DOM", "DOM.Iterable"], skipLibCheck: false };
+  const configs = {
+    "with strict alone": { ...shared, strict: true, noEmit: true },
+    "with the strictest flags": { ...shared, strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noPropertyAccessFromIndexSignature: true, verbatimModuleSyntax: true, isolatedDeclarations: false },
+  };
+  await Promise.all(Object.entries(configs).map(async ([name, compilerOptions], i) => {
+    await Bun.write(`${app}/tsconfig.${i}.json`, JSON.stringify({ compilerOptions, files: ["app.ts"] }));
+    await run(`type-checks ${name}`, ["bunx", "tsc", "-p", `${app}/tsconfig.${i}.json`], root);
+  }));
+  await Promise.all([run("runs in Node", ["node", "run.mjs"], app), run("runs in Bun", ["bun", "run.mjs"], app)]);
 }
-run("runs in Node", ["node", "run.mjs"], app);
-run("runs in Bun", ["bun", "run.mjs"], app);
 
-// The lint rules, in a project of their own
-const project = `${app}/lint`;
-await cp(`${root}packages/oxlint-plugin/test/project`, project, { recursive: true });
-await Bun.write(`${project}/package.json`, JSON.stringify({ name: "app", type: "module" }));
-await mkdir(`${project}/node_modules/.bin`, { recursive: true });
-for (const name of ["safefetch", "oxlint-plugin-safefetch"]) await cp(`${app}/node_modules/${name}`, `${project}/node_modules/${name}`, { recursive: true });
-for (const name of ["@oxlint", "oxlint", "oxlint-tsgolint", "typescript", ".bin/oxlint", ".bin/tsgolint"]) await symlink(await realpath(`${root}node_modules/${name}`), `${project}/node_modules/${name}`);
+/** The lint rules, in a project of their own for each way to set them up. */
+async function lints(config: string, text: string | undefined): Promise<void> {
+  const project = `${app}/lint-${text === undefined ? "json" : "ts"}`;
+  await cp(`${root}packages/oxlint-plugin/test/project`, project, { recursive: true });
+  await Bun.write(`${project}/package.json`, JSON.stringify({ name: "app", type: "module" }));
+  await mkdir(`${project}/node_modules/.bin`, { recursive: true });
+  for (const name of ["safefetch", "oxlint-plugin-safefetch"]) await cp(`${app}/node_modules/${name}`, `${project}/node_modules/${name}`, { recursive: true });
+  for (const name of ["@oxlint", "oxlint", "oxlint-tsgolint", "typescript", ".bin/oxlint", ".bin/tsgolint"]) await symlink(await realpath(`${root}node_modules/${name}`), `${project}/node_modules/${name}`);
+  if (text === undefined) await Promise.all([run("type-checks what is linted", ["bunx", "tsc", "-p", project], root), run("sets up the rules in Node", ["node", "node_modules/safefetch/dist/cli/index.js", "init"], project)]);
+  else await Bun.write(`${project}/${config}`, text);
 
-run("type-checks what is linted", ["bunx", "tsc", "-p", project], root);
-run("sets up the rules in Node", ["node", "node_modules/safefetch/dist/cli/index.js", "init"], project);
-
-const expected: string[] = [];
-for (const file of [...new Bun.Glob("src/*").scanSync(project)].toSorted()) {
-  for (const [i, line] of (await Bun.file(`${project}/${file}`).text()).split("\n").entries()) {
-    for (const rule of line.split("// ✗ ")[1]?.split(" ") ?? []) expected.push(`${file}:${i + 1} ${rule}`);
+  const expected: string[] = [];
+  for (const file of [...new Bun.Glob("src/*").scanSync(project)].toSorted()) {
+    for (const [i, line] of (await Bun.file(`${project}/${file}`).text()).split("\n").entries()) {
+      for (const rule of line.split("// ✗ ")[1]?.split(" ") ?? []) expected.push(`${file}:${i + 1} ${rule}`);
+    }
   }
-}
-function compare(what: string, found: readonly string[]): void {
+  const lint = Bun.spawn(["node", "node_modules/oxlint/bin/oxlint", "--no-ignore=vcs", "--format=unix", "src"], { cwd: project, stdout: "pipe", stderr: "pipe" });
+  const [out, err] = await Promise.all([new Response(lint.stdout).text(), new Response(lint.stderr).text()]);
+  const found = [...out.matchAll(/^(.+?):(\d+):\d+: .*\[Error\/(\w+)\(([\w-]+)\)\]$/gm)].map(([, file, line, plugin, rule]) => `${file}:${line} ${plugin}/${rule}`);
   const missing = expected.filter((one) => !found.includes(one)), extra = found.filter((one) => !expected.includes(one));
   if (missing.length > 0 || extra.length > 0 || found.length !== expected.length) {
-    console.error(`✗ ${what}\nNot found:\n  ${missing.join("\n  ")}\nFound, and not marked:\n  ${extra.join("\n  ")}`);
+    console.error(`✗ oxlint, set up in ${config}\nNot found:\n  ${missing.join("\n  ")}\nFound, and not marked:\n  ${extra.join("\n  ")}${found.length === 0 ? `\n${out}${err}` : ""}`);
     process.exit(1);
   }
-  console.log(`✓ ${what}`);
+  console.log(`✓ oxlint finds the ${expected.length} mistakes, set up in ${config}`);
 }
 
-const setups = {
-  ".oxlintrc.json": undefined,
-  "oxlint.config.ts": `import { defineConfig } from "oxlint";\nimport safefetch from "oxlint-plugin-safefetch/recommended.json" with { type: "json" };\nexport default defineConfig({ extends: [safefetch] });\n`,
-};
-for (const [name, text] of Object.entries(setups)) {
-  if (text !== undefined) {
-    await rm(`${project}/.oxlintrc.json`);
-    await Bun.write(`${project}/${name}`, text);
-  }
-  const lint = Bun.spawnSync(["node", "node_modules/oxlint/bin/oxlint", "--no-ignore=vcs", "--format=unix", "src"], { cwd: project });
-  const found = [...lint.stdout.toString().matchAll(/^(.+?):(\d+):\d+: .*\[Error\/(\w+)\(([\w-]+)\)\]$/gm)].map(([, file, line, plugin, rule]) => `${file}:${line} ${plugin}/${rule}`);
-  if (found.length === 0) console.error(lint.stdout.toString() + lint.stderr.toString());
-  compare(`oxlint finds the ${expected.length} mistakes, set up in ${name}`, found);
+/** The example, as someone would copy it: without this repo around it. */
+async function runsExample(): Promise<void> {
+  const example = `${app}/example`;
+  await cp(`${root}examples/tasks`, example, { recursive: true, filter: (path) => !path.includes("node_modules") });
+  await mkdir(`${example}/node_modules/@types`, { recursive: true });
+  await symlink(`${app}/node_modules/safefetch`, `${example}/node_modules/safefetch`);
+  await symlink(await realpath(`${root}node_modules/@types/bun`), `${example}/node_modules/@types/bun`);
+  const base = await Bun.file(`${root}tsconfig.base.json`).json() as { readonly compilerOptions: object };
+  await Bun.write(`${example}/tsconfig.json`, JSON.stringify({ compilerOptions: { ...base.compilerOptions, noEmit: true, lib: ["ES2023", "DOM", "DOM.Iterable"], types: ["bun"] }, include: ["src", "test", "server.ts"] }));
+  await Promise.all([
+    run("type-checks the example", ["bunx", "tsc", "-p", example], root),
+    run("tests the example", ["bun", "test", "./test/app.test.ts"], example),
+    run("bundles the example", ["bun", "build", "./index.html", "--outdir", "dist", "--minify"], example),
+  ]);
 }

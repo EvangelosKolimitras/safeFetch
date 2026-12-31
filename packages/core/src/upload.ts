@@ -39,6 +39,7 @@ export interface UploadOptions extends Omit<SendOptions, FetchOnly | "method" | 
   readonly method?: "POST" | "PUT" | "PATCH";
   /** A file, a form, text. Not a stream: a browser can't say how far one is. */
   readonly body?: Exclude<BodyInit, ReadableStream>;
+  /** `"include"` sends cookies to another origin too. `XMLHttpRequest` can't leave them out. */
   readonly credentials?: "same-origin" | "include";
   /** Called as the body is sent. */
   readonly onUpload: (progress: Progress) => void;

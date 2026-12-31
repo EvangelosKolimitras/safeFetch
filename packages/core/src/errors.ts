@@ -15,6 +15,7 @@ export interface SentRequest {
 export interface FailureInfo {
   /** What happened, for a log. Not for the people who use your app: write those yourself. */
   readonly message: string;
+  /** What was sent, safe to log. */
   readonly request: SentRequest;
   /** How many times the request was sent; 0 when it couldn't be, or a cached answer was used. */
   readonly attempts: number;
@@ -50,6 +51,7 @@ export type InvalidReason =
 /** The request can't be sent as written: nothing left your app. */
 export interface InvalidRequest extends FailureInfo {
   readonly kind: "invalid-request";
+  /** What is wrong with it. */
   readonly reason: InvalidReason;
   /** What was thrown, if anything was and it holds no secret. */
   readonly cause: unknown;
@@ -99,6 +101,7 @@ export interface ParseFailure extends FailureInfo {
 /** There were no credentials to send, or no new ones after the server refused the old: ask for a login. */
 export interface AuthFailure extends FailureInfo {
   readonly kind: "auth";
+  /** What went wrong with the credentials. */
   readonly reason: AuthReason;
   /** What was thrown, or the failure `refresh()` gave. */
   readonly cause: unknown;

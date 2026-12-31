@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tasks: a safeFetch example</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main>
+      <h1>Tasks</h1>
+      <p id="status" role="status"></p>
+      <form id="login" hidden>
+        <label>Your name <input name="name" required autocomplete="username"></label>
+        <button>Log in</button>
+      </form>
+      <div id="app" hidden>
+        <form id="add">
+          <label>New task <input name="title" autocomplete="off"></label>
+          <button>Add</button>
+        </form>
+        <ul id="tasks"></ul>
+        <button id="logout">Log out</button>
+      </div>
+    </main>
+    <aside>
+      <h2>Cause some trouble</h2>
+      <p>Each button loads the tasks again, and something goes wrong on the way.</p>
+      <div id="troubles"></div>
+      <h2>What happened</h2>
+      <ol id="log"></ol>
+    </aside>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

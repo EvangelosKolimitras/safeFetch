@@ -27,6 +27,7 @@ import type { SchemaResult, StandardSchema } from "./schema.ts";
 
 /** Says whether a value is a `T`, and if not, what is wrong with it. */
 export interface Check<T> extends StandardSchema<T> {
+  /** What makes it a Standard Schema, for other libraries. */
   readonly "~standard": {
     readonly version: 1;
     readonly vendor: "safefetch";
@@ -41,6 +42,7 @@ export interface Check<T> extends StandardSchema<T> {
 
 /** A key that may be missing. */
 export interface Optional<T> extends Check<T | undefined> {
+  /** Tells {@link object} that the key may be missing. */
   readonly optional: true;
 }
 
@@ -84,25 +86,75 @@ const basic = <T>(expects: string, fits: (value: unknown) => boolean): Check<T> 
     if (!fits(value)) issues.push({ message: `expected ${expects}, got ${show(value)}`, path });
   });
 
-/** Any text. */
+/**
+ * Any text.
+ *
+ * @example
+ * ```ts
+ * const Names = array(string);
+ * ```
+ */
 export const string: Check<string> = /*#__PURE__*/ basic("a string", (value) => typeof value === "string");
-/** Any number but `NaN` and the infinite ones, which JSON doesn't have. */
+/**
+ * Any number but `NaN` and the infinite ones, which JSON doesn't have.
+ *
+ * @example
+ * ```ts
+ * const User = object({ id: number, name: string });
+ * ```
+ */
 export const number: Check<number> = /*#__PURE__*/ basic("a number", Number.isFinite);
-/** `true` or `false`. */
+/**
+ * `true` or `false`.
+ *
+ * @example
+ * ```ts
+ * const Task = object({ title: string, isDone: boolean });
+ * ```
+ */
 export const boolean: Check<boolean> = /*#__PURE__*/ basic("a boolean", (value) => typeof value === "boolean");
-/** Anything at all: narrow it where you use it. */
+/**
+ * Anything at all: narrow it where you use it.
+ *
+ * @example
+ * ```ts
+ * const Event = object({ kind: string, details: unknown });
+ * ```
+ */
 export const unknown: Check<unknown> = /*#__PURE__*/ basic("anything", () => true);
-/** Nothing: for a key that may not be there, as `optional(never)`. */
+/**
+ * Nothing: for a key that may not be there, as `optional(never)`.
+ *
+ * @example
+ * ```ts
+ * const Anonymous = object({ name: string, email: optional(never) });
+ * ```
+ */
 export const never: Check<never> = /*#__PURE__*/ basic("nothing", () => false);
 
-/** Exactly one of these values. */
+/**
+ * Exactly one of these values.
+ *
+ * @example
+ * ```ts
+ * const Role = literal("admin", "member");
+ * type Role = Infer<typeof Role>; // "admin" | "member"
+ * ```
+ */
 export function literal<const T extends readonly [Literal, ...Literal[]]>(...values: T): Check<T[number]> {
   return basic(values.map((value) => JSON.stringify(value)).join(" or "), (value) => values.some((one) => one === value));
 }
 /** What {@link literal} takes: the values JSON has. */
 export type Literal = string | number | boolean | null;
 
-/** A list. */
+/**
+ * A list.
+ *
+ * @example
+ * ```ts
+ * const users = await api.get("/users", { schema: array(User) });
+ * ```
+ */
 export function array<T>(item: Check<T>): Check<readonly T[]> {
   return make("an array", (value, path, issues) => {
     if (!Array.isArray(value)) return void issues.push({ message: `expected an array, got ${show(value)}`, path });
@@ -128,6 +180,12 @@ export type OpenObject<S extends Shape, T> = ObjectOf<S> & { readonly [key: stri
 /**
  * An object with these keys. Keys it doesn't name are left alone, and aren't
  * in the type, unless you say what they are: `object({ id: number }, string)`.
+ *
+ * @example
+ * ```ts
+ * const User = object({ id: number, name: string, nickname: optional(string) });
+ * const Labels = object({ id: number }, string); // `id`, and any other key with text
+ * ```
  */
 export function object<const S extends Shape>(shape: S): Check<ObjectOf<S>>;
 export function object<const S extends Shape, T>(shape: S, others: Check<T>): Check<OpenObject<S, T>>;
@@ -148,7 +206,14 @@ export function object(shape: Shape, others?: Check<unknown>): Check<unknown> {
   });
 }
 
-/** An object whose keys aren't known, all with the same kind of value. */
+/**
+ * An object whose keys aren't known, all with the same kind of value.
+ *
+ * @example
+ * ```ts
+ * const Prices = record(number); // { "apple": 1.2, "pear": 2 }
+ * ```
+ */
 export function record<T>(item: Check<T>): Check<Readonly<Record<string, T>>> {
   return make("an object", (value, path, issues) => {
     if (!isObject(value)) return void issues.push({ message: `expected an object, got ${show(value)}`, path });
@@ -156,7 +221,15 @@ export function record<T>(item: Check<T>): Check<Readonly<Record<string, T>>> {
   });
 }
 
-/** In {@link object}, a key that may be missing. On its own, a value or `undefined`, which is what a 204 gives. */
+/**
+ * In {@link object}, a key that may be missing. On its own, a value or
+ * `undefined`, which is what a 204 gives.
+ *
+ * @example
+ * ```ts
+ * const User = object({ name: string, nickname: optional(string) });
+ * ```
+ */
 export function optional<T>(check: Check<T>): Optional<T> {
   return {
     ...make<T | undefined>(`${check.expects} or undefined`, (value, path, issues) => {
@@ -166,14 +239,32 @@ export function optional<T>(check: Check<T>): Optional<T> {
   };
 }
 
-/** A value or `null`. */
+/**
+ * A value or `null`.
+ *
+ * @example
+ * ```ts
+ * const Task = object({ title: string, doneAt: nullable(string) });
+ * ```
+ */
 export function nullable<T>(check: Check<T>): Check<T | null> {
   return make(`${check.expects} or null`, (value, path, issues) => {
     if (value !== null) check.run(value, path, issues);
   });
 }
 
-/** Any one of these. When none fits, it says what is wrong with the one that came closest. */
+/**
+ * Any one of these. When none fits, it says what is wrong with the one that
+ * came closest.
+ *
+ * @example
+ * ```ts
+ * const Shape = union(
+ *   object({ kind: literal("circle"), radius: number }),
+ *   object({ kind: literal("square"), side: number }),
+ * );
+ * ```
+ */
 export function union<const C extends readonly [Check<unknown>, Check<unknown>, ...Check<unknown>[]]>(...checks: C): Check<Infer<C[number]>> {
   const expects = [...new Set(checks.map((check) => check.expects))].join(" or ");
   return make(expects, (value, path, issues) => {

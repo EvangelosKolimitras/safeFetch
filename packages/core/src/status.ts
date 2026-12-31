@@ -31,32 +31,82 @@ export type FailureClass = "3xx" | "4xx" | "5xx" | "other";
 
 const inClass = (code: number, digit: number): boolean => isHttpStatus(code) && Math.floor(code / 100) === digit;
 
-/** Whether a number is a status code somebody uses. */
+/**
+ * Whether a number is a status code somebody uses.
+ *
+ * @example
+ * ```ts
+ * isHttpStatus(404); // true
+ * isHttpStatus(441); // false: nobody uses it
+ * ```
+ */
 export function isHttpStatus(code: number): code is HttpStatus {
   return Object.hasOwn(STATUS_NAMES, code);
 }
-/** Whether a number is a known 2xx code. */
+/**
+ * Whether a number is a known 2xx code.
+ *
+ * @example
+ * ```ts
+ * isSuccess(201); // true
+ * ```
+ */
 export function isSuccess(code: number): code is SuccessStatus {
   return inClass(code, 2);
 }
-/** Whether a number is a known 3xx code. */
+/**
+ * Whether a number is a known 3xx code.
+ *
+ * @example
+ * ```ts
+ * isRedirect(304); // true
+ * ```
+ */
 export function isRedirect(code: number): code is RedirectStatus {
   return inClass(code, 3);
 }
-/** Whether a number is a known 4xx code. */
+/**
+ * Whether a number is a known 4xx code.
+ *
+ * @example
+ * ```ts
+ * isClientError(404); // true
+ * ```
+ */
 export function isClientError(code: number): code is ClientErrorStatus {
   return inClass(code, 4);
 }
-/** Whether a number is a known 5xx code. */
+/**
+ * Whether a number is a known 5xx code.
+ *
+ * @example
+ * ```ts
+ * isServerError(503); // true
+ * ```
+ */
 export function isServerError(code: number): code is ServerErrorStatus {
   return inClass(code, 5);
 }
-/** Whether a number is a known code an answer can fail with. */
+/**
+ * Whether a number is a known code an answer can fail with.
+ *
+ * @example
+ * ```ts
+ * isFailureStatus(422); // true
+ * ```
+ */
 export function isFailureStatus(code: number): code is FailureStatus {
   return isHttpStatus(code) && code >= 300 && code !== 444;
 }
 
-/** The name of a status code. */
+/**
+ * The name of a status code.
+ *
+ * @example
+ * ```ts
+ * statusName(404); // "Not Found"
+ * ```
+ */
 export function statusName<S extends HttpStatus>(code: S): StatusName<S> {
   return STATUS_NAMES[code];
 }

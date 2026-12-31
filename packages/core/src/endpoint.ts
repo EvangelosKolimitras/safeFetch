@@ -43,10 +43,13 @@ export interface EndpointInput {
   /** Values that aren't plain or a list need a {@link SearchStyle}. */
   readonly search?: object;
   readonly headers?: Readonly<Record<string, string | undefined>>;
+  /** Sent as JSON. */
   readonly json?: unknown;
+  /** Sent as it is. */
   readonly body?: BodyInit;
   /** Sent as a form, the way {@link EndpointSpec.form} says. */
   readonly form?: object;
+  /** For work that must be done once. */
   readonly idempotencyKey?: IdempotencyKey;
 }
 
@@ -56,7 +59,18 @@ export interface InputOf<I extends EndpointInput> {
   readonly [INPUT]: I;
 }
 
-/** What an endpoint takes, for its `input`: `inputOf<{ readonly json: NewUser }>()`. */
+/**
+ * What an endpoint takes, for its `input`: `inputOf<{ readonly json: NewUser
+ * }>()`.
+ *
+ * @example
+ * ```ts
+ * const createUser = endpoint("POST /users", {
+ *   input: inputOf<{ readonly json: { readonly name: string } }>(),
+ *   schema: User,
+ * });
+ * ```
+ */
 export function inputOf<const I extends EndpointInput>(): InputOf<I> {
   return {} as InputOf<I>;
 }
@@ -83,7 +97,9 @@ export interface EndpointSpec {
   readonly as?: ReadAs;
   /** Sent each time. */
   readonly headers?: Readonly<Record<string, string>>;
+  /** How to write each value of `search` that isn't plain. */
   readonly search?: Readonly<Record<string, SearchStyle>>;
+  /** How to send a `form`: `"multipart"` when left out. */
   readonly form?: FormStyle;
 }
 
@@ -153,7 +169,16 @@ type CheckedSpec<R, S> = {
     : Wrong<"an endpoint has no such option: give it with each call">;
 };
 
-/** Describe a request. */
+/**
+ * Describe a request.
+ *
+ * @example
+ * ```ts
+ * const getUser = endpoint("GET /users/:id", { schema: User });
+ *
+ * const user = await getUser(api, { params: { id: 1 } });
+ * ```
+ */
 export function endpoint<const R extends Route, const S extends EndpointSpec, const Of extends Schema<unknown>, const E extends ErrorSchemas>(
   route: R, spec?: S & AnswerOptions<Of, E> & CheckedSpec<R, S>,
 ): Endpoint<R, InputIn<R, S>, AnswerIn<S>>;

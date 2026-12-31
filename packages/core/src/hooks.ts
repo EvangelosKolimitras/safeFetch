@@ -4,6 +4,7 @@ import type { RequestError } from "./result.ts";
 
 /** One try of a request. */
 export interface AttemptInfo {
+  /** What is sent, safe to log. */
   readonly request: SentRequest;
   /** 1 for the first try. */
   readonly attempt: number;
@@ -56,6 +57,7 @@ export interface Carried {
   readonly method: HttpMethod;
   readonly headers: Headers;
   readonly body: BodyInit | undefined;
+  /** Aborts when the time runs out, or your own `signal` does. */
   readonly signal: AbortSignal;
   /** The options that only `fetch()` knows. */
   readonly options: object;

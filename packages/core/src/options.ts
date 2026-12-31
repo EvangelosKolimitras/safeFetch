@@ -39,6 +39,7 @@ export interface SendOptions extends Pick<RequestInit, "cache" | "credentials" |
   readonly params?: Readonly<Record<string, ParamValue>>;
   /** What comes after the `?`. A list repeats its key, and `undefined` leaves one out. */
   readonly search?: Readonly<Record<string, SearchValue>>;
+  /** A name HTTP doesn't know, one only servers send and one browsers drop don't compile. Your own start with `X-`, or are in the client's `customHeaders`. */
   readonly headers?: { readonly [Name in RequestHeader]?: string } | Readonly<Record<string, string>>;
   /** Aborts the request. For a time limit use `timeout`. */
   readonly signal?: AbortSignal | null | undefined;
@@ -79,7 +80,9 @@ export interface SendOptions extends Pick<RequestInit, "cache" | "credentials" |
   readonly runtime?: "browser" | "server";
   /** What sends the request: `fetch()` when left out. For a framework's own, or a test's `mockFetch()`. */
   readonly fetch?: Fetcher;
+  /** `"same-origin"` makes a request to another origin fail. `"no-cors"` isn't here: nobody could read its answer. */
   readonly mode?: "cors" | "same-origin";
+  /** `"error"` makes the request fail when the server sends it elsewhere. */
   readonly redirect?: "follow" | "error";
 }
 
@@ -238,6 +241,8 @@ export type BareUrl<Url extends string, O> = ParamsOf<Url> extends { readonly pa
 
 /** A `Response` nobody has read yet. Its `json()` is `unknown`, not `any`. */
 export interface UnreadResponse extends Response {
+  /** The body as JSON. Nothing has checked it. */
   json(): Promise<unknown>;
+  /** Another one, to read it twice. */
   clone(): UnreadResponse;
 }

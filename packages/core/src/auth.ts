@@ -1,7 +1,16 @@
 import type { HttpMethod } from "./method.ts";
 import type { RequestHeader } from "./tables/headers.ts";
 
-/** Something nobody should read in a log: as text or JSON it is `[redacted]`. */
+/**
+ * Something nobody should read in a log: as text or JSON it is `[redacted]`.
+ *
+ * @example
+ * ```ts
+ * const key = secret("abc");
+ * key.reveal(); // "abc"
+ * JSON.stringify({ key }); // {"key":"[redacted]"}
+ * ```
+ */
 export class Secret {
   readonly #value: string;
 
@@ -28,7 +37,7 @@ export class Secret {
  *
  * @example
  * ```ts
- * const key = secret(process.env.API_KEY ?? "");
+ * const key = secret(process.env["API_KEY"] ?? "");
  * console.log(`${key}`); // [redacted]
  * const api = createClient({ baseUrl: "https://api.example.com", auth: bearer({ token: key }) });
  * ```
@@ -214,7 +223,15 @@ export function bearer({ token, refresh }: TokenOptions | TokenSourceOptions): A
   return Object.assign(auth, { set: put, clear: () => put(undefined) });
 }
 
-/** A user name and password with every request, as `Authorization: Basic`. */
+/**
+ * A user name and password with every request, as `Authorization: Basic`.
+ *
+ * @example
+ * ```ts
+ * const auth = basic({ username: "ada", password: secret(password) });
+ * const api = createClient({ baseUrl: "https://api.example.com", auth });
+ * ```
+ */
 export function basic(credentials: { readonly username: string; readonly password: string | Secret }): Auth {
   return makeAuth(() => {
     const { username, password } = credentials;

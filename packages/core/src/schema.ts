@@ -13,6 +13,7 @@ export interface SchemaIssue {
 
 /** The part of [Standard Schema](https://standardschema.dev) safeFetch uses. safeFetch's own checks and many schema libraries have it. */
 export interface StandardSchema<T> {
+  /** Where every library puts it. */
   readonly "~standard": {
     readonly version: 1;
     readonly vendor: string;

@@ -30,9 +30,13 @@ export interface BearerChallenge extends ChallengeOf<"Bearer"> {
 
 /** A hashed password. */
 export interface DigestChallenge extends ChallengeOf<"Digest"> {
+  /** What the server wants in the answer, so that it can't be used again. */
   readonly nonce: string | undefined;
+  /** To be sent back as it is. */
   readonly opaque: string | undefined;
+  /** The hash to use, such as `SHA-256`; MD5 when left out. */
   readonly algorithm: string | undefined;
+  /** What the hash may cover: `auth`, `auth-int`. */
   readonly qop: readonly string[];
   /** The password was right and the nonce too old. */
   readonly stale: boolean;
