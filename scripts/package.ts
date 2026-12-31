@@ -36,7 +36,7 @@ for (const [folder, name] of [["core", "safefetch"], ["oxlint-plugin", "oxlint-p
 
 await Bun.write(`${app}/package.json`, JSON.stringify({ name: "app", type: "module" }));
 await Bun.write(`${app}/app.ts`, `
-import { createClient, safeFetch, type Result } from "safefetch";
+import { bearer, createClient, safeFetch, type Result } from "safefetch";
 import { mockFetch } from "safefetch/testing";
 import { number, object, string, type Infer } from "safefetch/check";
 
@@ -59,6 +59,18 @@ export async function mocked(): Promise<string> {
   return user.ok ? \`\${user.data.name} \${mock.calls.length}\` : user.error.message;
 }
 
+/** One request for three callers, one refresh for two paths, and one answer from memory: how often each was asked for. */
+export async function shared(url: string): Promise<string> {
+  const api = createClient({ baseUrl: url.slice(0, -1), dedupe: true, auth: bearer({ token: "old", refresh: async () => {
+    const fresh = await safeFetch(url + "refresh", { method: "POST", schema: string });
+    return fresh.ok ? fresh.data : fresh;
+  } }) });
+  const all = await Promise.all([api.get("/a"), api.get("/a"), api.get("/a"), api.get("/b", { cacheFor: "1m" })]);
+  const kept = await api.get("/b", { cacheFor: "1m" });
+  const counts = await api.get("/counts", { schema: string });
+  return [...all, kept].every((one) => one.ok) && counts.ok ? counts.data : "failed";
+}
+
 /** Every way a request can end, by kind: Node's \`fetch()\` and Bun's don't fail alike. */
 export async function kinds(url: string): Promise<string> {
   const ends = await Promise.all([
@@ -78,20 +90,28 @@ export const wrong = () => safeFetch("/x", { json: {} });
 `);
 await Bun.write(`${app}/run.mjs`, `
 import { createServer } from "node:http";
-import { kinds, main, mocked } from "./app.js";
+import { kinds, main, mocked, shared } from "./app.js";
+const counts = {};
 const server = createServer((request, response) => {
   if (request.url === "/slow") return;
   if (request.url === "/half") return void response.write("[1,");
   if (request.url === "/text") return void response.end("text");
+  if (request.url === "/refresh") return void setTimeout(() => response.end(JSON.stringify("new")), 20);
+  if (["/a", "/b", "/counts"].includes(request.url)) {
+    const known = request.headers.authorization === "Bearer new";
+    const key = \`\${request.url}\${known ? "" : "!"}\`;
+    counts[key] = (counts[key] ?? 0) + 1;
+    return void setTimeout(() => { response.statusCode = known ? 200 : 401; response.end(JSON.stringify(Object.entries(counts).sort().join(" "))); }, 20);
+  }
   if (request.url !== "/") response.statusCode = 404;
   response.end(JSON.stringify({ id: 1, name: "Ada" }));
 });
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
 const url = \`http://127.0.0.1:\${server.address().port}/\`;
-const said = \`\${await main(url)}: \${await kinds(url)}, \${await mocked()}\`;
+const said = \`\${await main(url)}: \${await kinds(url)}, \${await mocked()}, \${await shared(url)}\`;
 server.close();
 server.closeAllConnections();
-if (said !== "Ada, Not Found: timeout timeout aborted timeout parse network invalid-request ok, Grace 2") throw new Error(said);
+if (said !== "Ada, Not Found: timeout timeout aborted timeout parse network invalid-request ok, Grace 2, /a!,1 /a,1 /b!,1 /b,1 /counts,1") throw new Error(said);
 `);
 
 const shared = { target: "ES2023", module: "NodeNext", types: [], lib: ["ES2023", "DOM", "DOM.Iterable"], skipLibCheck: false };

@@ -81,3 +81,22 @@ test("every status an answer can fail with has a handler of its own", () => {
     failed.match({ ...count, _: one });
   });
 });
+
+test("any failure is a Failure, and nothing passes for one it isn't", () => {
+  typeOnly(() => {
+    const takesAny = (_: Failure): void => {};
+    takesAny(failed);
+    takesAny(small);
+    const declared: Failure<{ 422: Invalid }> = failed;
+    const fewer: Failure<{}, "network" | "timeout" | "parse"> = small;
+    // @ts-expect-error it may fail in more ways than these
+    const more: Failure<{}, "network"> = small;
+    // @ts-expect-error nobody declared 409
+    const undeclared: Failure<{ 409: string }> = failed;
+    // @ts-expect-error 422 is declared as something else
+    const other: Failure<{ 422: string }> = failed;
+    // @ts-expect-error any failure may have no data at all
+    const wide: Failure<{ 422: Invalid }> = {} as Failure;
+    return [declared, fewer, more, undeclared, other, wide];
+  });
+});

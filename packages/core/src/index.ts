@@ -4,6 +4,8 @@
  *
  * @module
  */
+export { basic, bearer, custom, secret } from "./auth.ts";
+export type { Auth, AuthHeaders, AuthReason, AuthRequest, Secret, TokenAuth, TokenOptions, TokenSourceOptions } from "./auth.ts";
 export { createClient } from "./client.ts";
 export type { CheckedClient, Client, ClientOptions, GivenClient, Merged, Send } from "./client.ts";
 export { safeFetch } from "./fetch.ts";
@@ -15,7 +17,7 @@ export type { ParamValue, SearchValue } from "./url.ts";
 export type { AnswerOptions, Checked, CheckedUrl, DataOf, ErrorSchemas, ErrorsOf, GivenOptions, KindsOf, ReadAs, RequestOptions, ResultOf, SendOptions, UnreadResponse } from "./options.ts";
 export type { ErrorData, Failure, FailureKind, Handlers, RequestError, Result, Success } from "./result.ts";
 export type {
-  AbortedFailure, AllowInfo, ChallengeInfo, FailureInfo, HttpFailure, InvalidData, InvalidReason, InvalidRequest, Issue, NetworkFailure, OtherHttpFailure,
+  AbortedFailure, AllowInfo, AuthFailure, ChallengeInfo, FailureInfo, HttpFailure, InvalidData, InvalidReason, InvalidRequest, Issue, NetworkFailure, OtherHttpFailure,
   ParseFailure, ReadonlyHeaders, RetryInfo, SentRequest, TimeoutFailure,
 } from "./errors.ts";
 export type { BasicChallenge, BearerChallenge, Challenge, DigestChallenge, OtherChallenge } from "./challenge.ts";

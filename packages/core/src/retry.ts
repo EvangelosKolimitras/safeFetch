@@ -20,12 +20,12 @@ export function retriesOf(method: HttpMethod, retry: number | false | undefined,
 }
 
 /**
- * How long to wait before the next try; `undefined` for too long. A random
- * part keeps everyone who failed together from coming back together.
+ * How long to wait before the next try; `undefined` for too long. `jitter`, a
+ * random part from 0 to 1, keeps everyone who failed together from coming back together.
  */
-export function delayOf(attempt: number, retryAfter: number | undefined): number | undefined {
+export function delayOf(attempt: number, retryAfter: number | undefined, jitter: number): number | undefined {
   if (retryAfter !== undefined) return retryAfter <= LONGEST ? retryAfter : undefined;
-  return Math.min(LONGEST, 300 * 2 ** (attempt - 1)) * (0.5 + Math.random() / 2);
+  return Math.min(LONGEST, 300 * 2 ** (attempt - 1)) * (0.5 + jitter / 2);
 }
 
 declare const KEY: unique symbol;

@@ -300,7 +300,7 @@ test("a wrapper passes the types through", () => {
     // A function that takes any failure takes this one
     const explain = (result: Extract<Result<unknown>, { ok: false }>): string => result.match({ _: (e) => e.message });
     if (!loaded.ok) explain(loaded);
-    assertType<Equal<KindOf<ReturnType<typeof load>>, FailureKind>>(true);
+    assertType<Equal<KindOf<ReturnType<typeof load>>, Exclude<FailureKind, "auth">>>(true);
 
     // Options nobody can check are refused
     const loose = {} as RequestOptions;

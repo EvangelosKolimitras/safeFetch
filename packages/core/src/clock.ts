@@ -38,6 +38,16 @@ export class Clock {
     return timedOut ? { kind: "timeout", limit: "signal", why: "its signal ran out of time" } : { kind: "aborted", reason, why: "aborted" };
   }
 
+  /** What this gives, unless the request ends early: then it rejects. */
+  race<T>(work: Promise<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const end = (): void => reject(new Error("ended"));
+      if (this.signal.aborted) end();
+      else this.signal.addEventListener("abort", end, { once: true });
+      work.then(resolve, reject).finally(() => this.signal.removeEventListener("abort", end));
+    });
+  }
+
   /** Wait, or stop waiting when the request ends early. */
   wait(ms: number): Promise<void> {
     return new Promise((resolve) => {

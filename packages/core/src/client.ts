@@ -1,17 +1,19 @@
 import type { Hooks } from "./hooks.ts";
 import type { HttpMethod } from "./method.ts";
 import type { AnswerOptions, Checked, CheckedUrl, ErrorSchemas, GivenOptions, IsFallback, MethodFault, RequestOptions, ResultOf, SendOptions } from "./options.ts";
-import type { ParamsOf, PathFault, UrlFault } from "./path.ts";
+import type { ParamNames, ParamsOf, PathFault, UrlFault } from "./path.ts";
 import type { HeadersOf } from "./headers.ts";
 import type { Schema } from "./schema.ts";
 import { send, type FullRequest } from "./send.ts";
+import { ANY, Shared } from "./share.ts";
+import { resolveUrl, type ParamValue } from "./url.ts";
 import type { Wrong } from "./wrong.ts";
 
 /** What a client sends with every request, and what holds for all of them. */
 interface ClientDefaults extends Omit<SendOptions, "method" | "json" | "body" | "as" | "params" | "search" | "signal" | "idempotencyKey">, Hooks {
   /** What every path is added to: `"/api"` or `"https://api.example.com/v1"`. */
   readonly baseUrl: string;
-  /** Other servers this client may send requests to, by their full URL. Its `headers` don't go there. */
+  /** Other servers this client may send requests to, by their full URL. Its `headers` and `auth` don't go there. */
   readonly origins?: readonly string[];
   /** Names of headers of your own that don't start with `X-`. */
   readonly customHeaders?: readonly string[];
@@ -37,6 +39,7 @@ export type CheckedClient<D> = {
       ? string extends D[K] ? D[K]
       : [UrlFault<D[K], InsecureOf<D>, true>] extends [never] ? D[K] extends `${"/" | "http://" | "https://"}${string}` ? D[K] : Wrong<"a baseUrl starts with / or https://"> : UrlFault<D[K], InsecureOf<D>, true>
       : D[K]
+    : K extends "auth" ? D extends { readonly headers: infer H } ? "authorization" extends Lowercase<keyof H & string> ? Wrong<"auth sends Authorization: leave it out of headers"> : D[K] : D[K]
     : K extends "headers" ? HeadersOf<D[K], D extends { readonly customHeaders: readonly (infer Name extends string)[] } ? Name : never, D extends { readonly runtime: infer R } ? R : "browser">
     : K extends "retry" ? D[K]
     : K extends keyof ClientOptions ? K extends keyof Checked<D> ? K extends keyof SendOptions ? Checked<D>[K] : D[K] : never
@@ -100,7 +103,25 @@ export interface Client<D = ClientOptions> {
     path: Path & CheckedPath<Path, D, Omit<O, "method">, MethodIn<O>>,
     options: O & AnswerOptions<S, E> & ParamsOf<Path> & Checked<O, Path, Merged<D, O, MethodIn<O>>>,
   ): Promise<ResultOf<Merged<D, O, MethodIn<O>>>>;
+  /**
+   * Forget the cached answers at a path and beneath it, or all of them. A
+   * parameter without a value stands for any. What a `POST`, `PUT`, `PATCH`
+   * or `DELETE` of this client is sent to is forgotten without asking.
+   *
+   * @example
+   * ```ts
+   * api.invalidate("/users");                  // the list, each user, and what is beneath them
+   * api.invalidate("/users/:id", { id: 1 });   // one user
+   * api.invalidate();                          // everything, such as after a logout
+   * ```
+   */
+  invalidate<const Path extends string>(path?: Path & CachedPath<Path, D>, ...params: ParamsToForget<Path>): void;
 }
+
+type CachedPath<Path extends string, D> = [PathFault<Path, Homes<D>>] extends [never] ? Path : PathFault<Path, Homes<D>>;
+type ParamsToForget<Path extends string> =
+  string extends Path ? [params?: Readonly<Record<string, ParamValue>>]
+  : [ParamNames<Path>] extends [never] ? [] : [params?: { readonly [Name in ParamNames<Path>]?: ParamValue }];
 
 /**
  * A client for one API: where it is, what goes with every request, and what
@@ -124,13 +145,27 @@ export interface Client<D = ClientOptions> {
  */
 export function createClient<const D extends GivenClient, const E extends ErrorSchemas>(defaults: D & { readonly errors?: E } & CheckedClient<D>): Client<D>;
 export function createClient(defaults: ClientOptions): Client {
-  const { headers: clientHeaders, errors, customHeaders: _, ...shared } = defaults;
+  const { headers: clientHeaders, auth: clientAuth, errors, customHeaders: _, ...rest } = defaults;
+  const shared = new Shared();
   const request = (path: string, options: RequestOptions): Promise<unknown> => {
-    const full: FullRequest = { ...shared, ...options, clientHeaders, errors: { ...errors, ...options.errors } };
+    const full: FullRequest = {
+      ...rest, ...options, clientHeaders, clientAuth, errors: { ...errors, ...options.errors },
+      // What another `fetch` answers is its own
+      ...(options.fetch === undefined && { shared }),
+    };
     return send(path, full);
   };
   const by = (method: HttpMethod) => (path: string, options: RequestOptions = {}): Promise<unknown> => request(path, { ...options, method });
   return {
     get: by("GET"), head: by("HEAD"), post: by("POST"), put: by("PUT"), patch: by("PATCH"), delete: by("DELETE"), query: by("QUERY"), options: by("OPTIONS"), request,
+    invalidate(path?: string, params: Readonly<Record<string, ParamValue | undefined>> = {}): void {
+      if (path === undefined) return shared.forget();
+      const names = [...(path.split(/[?#]/)[0] ?? "").matchAll(/\/:([^/]+)/g)].map(([, name = ""]) => name);
+      const all = Object.fromEntries([...names, ...Object.keys(params)].map((name) => [name, params[name] ?? ANY]));
+      const target = resolveUrl(path, { ...rest, params: all }, rest.fetch !== undefined && "answer" in rest.fetch ? rest.fetch.origin : undefined);
+      // Not a request that failed but a mistake in the code: the old answers would stay
+      if ("reason" in target) throw new TypeError(`invalidate(${JSON.stringify(path)}): ${target.why}`);
+      shared.forget(target.url);
+    },
   } as unknown as Client;
 }

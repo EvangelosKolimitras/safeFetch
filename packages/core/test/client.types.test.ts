@@ -1,7 +1,7 @@
 /** What a client's requests give, and which don't compile. `tsc` is the gate. */
 import { expect, test } from "bun:test";
 import { array, number, object, string, type Infer } from "../src/check.ts";
-import { createClient, idempotencyKey, safeFetch, type Client, type Result } from "../src/index.ts";
+import { basic, bearer, createClient, custom, idempotencyKey, safeFetch, secret, type AuthFailure, type Client, type Result } from "../src/index.ts";
 import { mockFetch } from "../src/testing.ts";
 import { assertType, typeOnly, type Equal } from "./helpers.ts";
 
@@ -210,5 +210,94 @@ test("a mock fits where fetch does", () => {
     // A function that takes any client takes this one
     const useAny = (_client: Pick<Client, "get">): void => {};
     void useAny;
+  });
+});
+
+test("auth can fail where it is used, and nowhere else", () => {
+  typeOnly(async () => {
+    const auth = bearer({ token: "a" });
+    const own = createClient({ baseUrl: "/api", timeout: false, auth, headers: { "X-App": "1" } });
+    const got = own.get("/x", { as: "text" });
+    assertType<Equal<KindOf<typeof got>, Always | "auth">>(true);
+    const without = own.get("/x", { as: "text", auth: false });
+    assertType<Equal<KindOf<typeof without>, Always>>(true);
+    const direct = safeFetch("/x", { as: "text", timeout: false, auth: basic({ username: "a", password: secret("b") }) });
+    assertType<Equal<KindOf<typeof direct>, Always | "auth">>(true);
+    const maybe = safeFetch("/x", { as: "text", timeout: false, auth: text === "" ? auth : false });
+    assertType<Equal<KindOf<typeof maybe>, Always | "auth">>(true);
+    const result = await got;
+    if (!result.ok) result.match({ auth: (e) => assertType<Equal<typeof e, AuthFailure>>(true), _: () => {} });
+    const plain = await without;
+    // @ts-expect-error it is sent without auth
+    if (!plain.ok) plain.match({ auth: () => {}, _: () => {} });
+
+    // @ts-expect-error both would set Authorization
+    createClient({ baseUrl: "/api", auth, headers: { authorization: "Bearer a" } });
+    // @ts-expect-error a token is not what bearer() makes
+    void safeFetch("/x", { auth: "token" });
+    // @ts-expect-error an object of the same shape isn't either
+    void safeFetch("/x", { auth: { renews: false, authorize: () => Promise.resolve({ headers: {}, round: 0 }) } });
+  });
+});
+
+test("who keeps the token decides what bearer() gives, and refresh() gives a token or its failure", () => {
+  typeOnly(() => {
+    bearer({ token: "a" }).set(secret("b"));
+    bearer({ refresh: async () => "a" }).clear();
+    const asked = bearer({ token: () => text });
+    // @ts-expect-error your function has the token
+    asked.set("b");
+    bearer({ refresh: async () => {
+      const fresh = await safeFetch("/refresh", { method: "POST", schema: object({ token: string }), errors: { 400: Invalid } });
+      return fresh.ok ? fresh.data.token : fresh;
+    } });
+    // @ts-expect-error a result isn't a token: the failure is not handled
+    bearer({ refresh: async () => { const fresh = await safeFetch("/refresh", { schema: string }); return fresh; } });
+    // @ts-expect-error there may be no token
+    bearer({ refresh: async (): Promise<string | undefined> => undefined });
+    custom({ headers: ({ url, body }) => ({ "X-Signature": `${url} ${body}` }), refresh: async () => {} });
+    custom({ headers: () => undefined, refresh: () => safeFetch("/session", { method: "POST" }).then((made) => (made.ok ? undefined : made)) });
+  });
+});
+
+test("only a client shares, and only what can be shared", () => {
+  typeOnly(() => {
+    const sharing = createClient({ baseUrl: "/api", dedupe: true, cacheFor: "30s" });
+    void sharing.get("/x", { cacheFor: "5m" });
+    void sharing.get("/x", { cacheFor: false, dedupe: false });
+    void sharing.query("/x", { json: 1, dedupe: true });
+    void sharing.post("/x", { json: 1, dedupe: false });
+    void sharing.get("/x", { as: "response" });
+    // @ts-expect-error a POST does its work each time
+    void sharing.post("/x", { json: 1, dedupe: true });
+    // @ts-expect-error nor can a DELETE be answered from memory
+    void sharing.delete("/x", { cacheFor: "5m" });
+    // @ts-expect-error a Response can be read only once
+    void sharing.get("/x", { as: "response", cacheFor: "5m" });
+    // @ts-expect-error seconds or milliseconds?
+    void sharing.get("/x", { cacheFor: 30 });
+    // @ts-expect-error that is never
+    void sharing.get("/x", { cacheFor: "0s" });
+    // @ts-expect-error there is nobody to share with
+    void safeFetch("/x", { dedupe: true });
+    // @ts-expect-error nor anything to keep answers in
+    void safeFetch("/x", { cacheFor: "5m" });
+  });
+});
+
+test("invalidate() knows the path's parameters", () => {
+  typeOnly(() => {
+    api.invalidate();
+    api.invalidate("/users/:id/posts/:post", { id: 1 });
+    api.invalidate("https://files.test/a");
+    api.invalidate(text, { id: 1 });
+    // @ts-expect-error the path has no such parameter
+    api.invalidate("/users/:id", { ids: 1 });
+    // @ts-expect-error nor any at all
+    api.invalidate("/users", { id: 1 });
+    // @ts-expect-error a path starts with /
+    api.invalidate("users");
+    // @ts-expect-error another server
+    api.invalidate("https://evil.test/a");
   });
 });

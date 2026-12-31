@@ -1,5 +1,5 @@
 import type {
-  AbortedFailure, AllowInfo, ChallengeInfo, HttpFailure, InvalidData, InvalidRequest, NetworkFailure, OtherHttpFailure, ParseFailure, ReadonlyHeaders,
+  AbortedFailure, AllowInfo, AuthFailure, ChallengeInfo, HttpFailure, InvalidData, InvalidRequest, NetworkFailure, OtherHttpFailure, ParseFailure, ReadonlyHeaders,
   RetryInfo, TimeoutFailure,
 } from "./errors.ts";
 import type { FailureClass, FailureStatus, StatusClass, SuccessStatus } from "./status.ts";
@@ -11,6 +11,7 @@ interface ByKind {
   readonly network: NetworkFailure;
   readonly timeout: TimeoutFailure;
   readonly aborted: AbortedFailure;
+  readonly auth: AuthFailure;
   readonly parse: ParseFailure;
   readonly "invalid-data": InvalidData;
 }
@@ -47,9 +48,12 @@ type HttpOf<Errors, S> = [Without<S, keyof Errors>, S & keyof Errors] extends [i
  * `Errors` holds what the server says with a status, and `Kinds` what can
  * happen to the request.
  */
-export type RequestError<Errors = {}, Kinds extends FailureKind = FailureKind> =
-  | ("http" extends Kinds ? HttpOf<Errors, Tag> : never)
-  | ByKind[Exclude<Kinds, "http">];
+export type RequestError<Errors = {}, Kinds extends FailureKind = FailureKind> = Failures<Errors>[Kinds];
+
+/** Looked up, not decided: so TypeScript knows that a failure of fewer kinds is one of more. */
+interface Failures<Errors> extends ByKind {
+  readonly http: HttpOf<Errors, Tag>;
+}
 
 // match()
 
@@ -102,8 +106,15 @@ export interface Success<Data> {
   readonly headers: ReadonlyHeaders;
 }
 
-/** The request failed. */
-export interface Failure<Errors = {}, Kinds extends FailureKind = FailureKind> {
+/**
+ * The request failed. One that can fail in fewer ways, or whose errors have
+ * declared shapes, is still a `Failure`: a function that takes any takes it.
+ *
+ * TypeScript can't work out that `out` is true here, so it has to be told.
+ * The tests of what is assignable hold it to that. The next line stays with
+ * the published types, which have to say it too.
+ * @ts-ignore */
+export interface Failure<out Errors = {}, out Kinds extends FailureKind = FailureKind> {
   readonly [RESULT]: true;
   readonly ok: false;
   /** Why, told apart by `kind`. */

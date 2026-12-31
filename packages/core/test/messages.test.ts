@@ -17,6 +17,11 @@ const MISTAKES: readonly (readonly [string, string])[] = [
   [`api.post("/x", { json: {}, |idempotencyKey: "a" });`, "is not assignable to type"],
   [`api.get("/x", { headers: { |Cookie: "a=b" } });`, "browsers drop this header without a word"],
   [`api.get("/x", { headers: { |Authorization: "abc" } });`, "the value of this header looks like Bearer <token>"],
+  [`safeFetch("/x", { |cacheFor: "5m" });`, "only a client can share answers: make one with createClient()"],
+  [`api.post("/x", { json: {}, |dedupe: true });`, "only GET and QUERY can be shared: anything else may do its work each time"],
+  [`api.get("/x", { |auth: "token" });`, "Type 'string' is not assignable"],
+  [`createClient({ baseUrl: "/api", |auth: bearer({ token: "a" }), headers: { Authorization: "Bearer a" } });`, "auth sends Authorization: leave it out of headers"],
+  [`api.invalidate(|"users");`, "a path starts with /"],
   [`api.get("/x", { |shema: User });`, "'shema' does not exist"],
 ];
 
@@ -25,7 +30,7 @@ test("the compiler says what is wrong, where it is", async () => {
   const dir = `${root}../../node_modules/.cache/messages`;
   await mkdir(dir, { recursive: true });
   const head = [
-    `import { createClient, safeFetch } from "${root}src/index.ts";`,
+    `import { bearer, createClient, safeFetch } from "${root}src/index.ts";`,
     `import { number, object } from "${root}src/check.ts";`,
     `const User = object({ id: number }); const api = createClient({ baseUrl: "/api" }); export { User, api, safeFetch };`,
   ];

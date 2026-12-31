@@ -20,6 +20,7 @@
  */
 import type { Mock, MockControl } from "./hooks.ts";
 import type { HttpMethod } from "./method.ts";
+import { responseOf } from "./response.ts";
 import type { HttpStatus } from "./status.ts";
 
 /** Which requests an answer is for: a method and the path as the client gets it, parameters and all. */
@@ -141,9 +142,6 @@ function matcher(route: string): Entry["matches"] {
 }
 
 function respond(status: HttpStatus, data: unknown, headers: Readonly<Record<string, string>> = {}): Response {
-  const body = data === undefined || status === 204 || status === 205 || status === 304 ? null : JSON.stringify(data);
-  const init = { headers: { ...(body !== null && { "Content-Type": "application/json" }), ...headers } };
-  if (status >= 200 && status <= 599) return new Response(body, { ...init, status });
-  // Servers send these, and `new Response()` refuses them
-  return Object.defineProperties(new Response(body, init), { status: { value: status }, ok: { value: false } });
+  const body = data === undefined ? null : JSON.stringify(data);
+  return responseOf(status, { ...(body !== null && { "Content-Type": "application/json" }), ...headers }, body);
 }

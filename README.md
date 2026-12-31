@@ -2,7 +2,7 @@
 
 `fetch()` where every way a request can fail is a typed value you have to handle.
 
-> **Not published yet.** What works today: `safeFetch()`, `createClient()`, `match()`, retries, the built-in checks, `mockFetch()` and the lint rules. Caching, token refresh, streaming and an OpenAPI generator are planned.
+> **Not published yet.** What works today: `safeFetch()`, `createClient()`, `match()`, retries, the built-in checks, `mockFetch()`, the lint rules, token refresh, shared requests and caching. Streaming and an OpenAPI generator are planned.
 
 ```ts
 import { safeFetch } from "safefetch";
@@ -58,7 +58,39 @@ There are `get`, `head`, `post`, `put`, `patch`, `delete`, `query` and `options`
 
 **Retries.** A request is sent again up to 2 times when there is no answer, or a 408, 429, 502, 503 or 504. It waits as long as `Retry-After` says, up to 30 seconds. `POST` and `PATCH` could do their work twice, so they need `retry` and an `idempotencyKey`. `timeout` is for each try, and `totalTimeout` for all of them.
 
-**Safe by default.** Parameters are encoded, and can't lead to another path. A client only sends requests to its `baseUrl` and the `origins` you list, and its own `headers` only to its `baseUrl`. `http://` needs `insecure: true`, except on this machine or the page's own origin. safeFetch looks at names, not at where DNS leads, so on a server that fetches URLs from strangers it isn't enough protection on its own.
+**Safe by default.** Parameters are encoded, and can't lead to another path. A client only sends requests to its `baseUrl` and the `origins` you list, and its own `headers` and `auth` only to its `baseUrl`. `http://` needs `insecure: true`, except on this machine or the page's own origin. safeFetch looks at names, not at where DNS leads, so on a server that fetches URLs from strangers it isn't enough protection on its own.
+
+**Who sends it.** `bearer()`, `basic()` and `custom()` put credentials on each request. When the server answers 401, `refresh` gets a new token and the request is sent again, once. However many requests need it, there is one refresh, and all of them wait for it.
+
+```ts
+import { bearer, createClient, safeFetch } from "safefetch";
+import { object, string } from "safefetch/check";
+
+const auth = bearer({
+  refresh: async () => {
+    const fresh = await safeFetch("/auth/refresh", { method: "POST", schema: object({ token: string }) });
+    return fresh.ok ? fresh.data.token : fresh;
+  },
+});
+const api = createClient({ baseUrl: "/api", auth });
+```
+
+- This one keeps its token in memory: `auth.set(token)` after a login, `auth.clear()` after a logout. To keep it yourself, pass a function: `token: () => localStorage.getItem("token")`.
+- When there is no token, or `refresh` fails, the request fails with the kind `auth`: the place to send people to your login.
+- Use `safeFetch` in `refresh`, not the client itself. The client's requests wait for the refresh, so it would wait for itself.
+- `auth: false` sends one request without credentials. `secret(value)` wraps a token so that it can't end up in a log.
+
+**Ask once.** Both are off until you turn them on, for a client or a request, and only for `GET` and `QUERY`:
+
+```ts
+const user = await api.get("/users/:id", { params: { id: 1 }, dedupe: true });    // the same request at the same time is sent once
+const plans = await api.get("/plans", { cacheFor: "5m" });                       // answered from memory for 5 minutes, and sent once too
+
+api.invalidate("/users/:id", { id: 1 });    // forget one user, and what is beneath
+api.invalidate("/users");                   // forget them all
+```
+
+Requests are the same when everything is, headers included, so people never get each other's answers. Each caller has its own `timeout` and `signal`, checks the answer with its own schema, and gets data of its own. A client's `POST`, `PUT`, `PATCH` or `DELETE` forgets what is cached for its path. If a cookie says who someone is, call `api.invalidate()` when they log in or out: a page can't see that cookie. The cache is in memory, holds 500 answers, and doesn't look at the server's `Cache-Control`.
 
 ## What can go wrong
 
@@ -68,6 +100,7 @@ There are `get`, `head`, `post`, `put`, `patch`, `delete`, `query` and `options`
 | `network` | No answer: no connection, a bad certificate, CORS, an ad blocker |
 | `timeout` | It took longer than `timeout`, which is `"30s"` unless you set it, or than `totalTimeout` |
 | `aborted` | Your `signal` was aborted |
+| `auth` | There were no credentials to send, or `refresh` gave no new ones |
 | `http` | The server answered with a status that isn't a success |
 | `parse` | The answer isn't JSON |
 | `invalid-data` | The answer is JSON, and not what the schema says |

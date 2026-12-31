@@ -1,3 +1,4 @@
+import type { AuthReason } from "./auth.ts";
 import type { Challenge } from "./challenge.ts";
 import type { FailureClass, FailureStatus, StatusClass, StatusName } from "./status.ts";
 import type { HttpMethod } from "./method.ts";
@@ -15,7 +16,7 @@ export interface FailureInfo {
   /** What happened, for a log. Not for the people who use your app: write those yourself. */
   readonly message: string;
   readonly request: SentRequest;
-  /** How many times the request was sent; 0 when it couldn't be. */
+  /** How many times the request was sent; 0 when it couldn't be, or a cached answer was used. */
   readonly attempts: number;
 }
 
@@ -41,7 +42,7 @@ export type InvalidReason =
   | "invalid-header"
   /** `json` can't be written as JSON: a circular object, a `BigInt`. */
   | "unserializable-json"
-  /** `timeout` or `totalTimeout` isn't a duration such as `"30s"`, or is longer than a timer can be. */
+  /** `timeout`, `totalTimeout` or `cacheFor` isn't a duration such as `"30s"`, or is longer than a timer can be. */
   | "invalid-timeout"
   /** `fetch()` refuses another option, or a pair of them. */
   | "invalid-option";
@@ -89,6 +90,14 @@ export interface ParseFailure extends FailureInfo {
   readonly contentType: string | null;
   /** The text that isn't JSON. */
   readonly text: string;
+}
+
+/** There were no credentials to send, or no new ones after the server refused the old: ask for a login. */
+export interface AuthFailure extends FailureInfo {
+  readonly kind: "auth";
+  readonly reason: AuthReason;
+  /** What was thrown, or the failure `refresh()` gave. */
+  readonly cause: unknown;
 }
 
 /** One thing wrong with a value, and where in it: `["address", "city"]`. */

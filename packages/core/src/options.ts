@@ -1,3 +1,4 @@
+import type { Auth } from "./auth.ts";
 import type { Duration } from "./duration.ts";
 import type { HeadersOf } from "./headers.ts";
 import type { Fetcher } from "./hooks.ts";
@@ -47,6 +48,19 @@ export interface SendOptions extends Pick<RequestInit, "cache" | "credentials" |
   readonly retry?: number | false;
   /** Sent as `Idempotency-Key`, so a server that gets the request twice does it once. From `idempotencyKey()`. */
   readonly idempotencyKey?: IdempotencyKey;
+  /**
+   * Who sends the request: from `bearer()`, `basic()` or `custom()`. A
+   * client's goes only to its `baseUrl`; `false` sends a request without it.
+   */
+  readonly auth?: Auth | false;
+  /** Send a `GET` or `QUERY` once when several are the same at the same time, headers and all. For a client and its requests. */
+  readonly dedupe?: boolean;
+  /**
+   * Answer a `GET` or `QUERY` from memory when the same one, headers and all,
+   * was answered no longer ago than this. It shares requests too, as `dedupe`
+   * does. For a client and its requests.
+   */
+  readonly cacheFor?: Duration | false;
   /** Let `http://` go to other machines, where anyone on the way can read and change it. */
   readonly insecure?: boolean;
   /** `"server"` lets you send what browsers drop, such as `Cookie`. */
@@ -120,6 +134,7 @@ export type KindsOf<O> =
   | (Presence<O, "signal"> extends "no" ? never : "aborted" | "timeout")
   | (O extends { readonly timeout: false } ? never : "timeout")
   | (O extends { readonly totalTimeout: false } ? never : Presence<O, "totalTimeout"> extends "no" ? never : "timeout")
+  | (Presence<O, "auth"> extends "no" ? never : O extends { readonly auth: false } ? never : "auth")
   | (ReadsJson<O> extends true ? "parse" : never)
   | (Declares<O> extends "no" ? never : "parse" | "invalid-data")
   | (Presence<O, "schema"> extends "no" ? never : "invalid-data");
@@ -148,6 +163,12 @@ type RetryFault<O, Retry> =
   : [Exclude<MethodOf<O>, IdempotentMethod>] extends [never] ? O extends { readonly body: ReadableStream } ? Wrong<"a stream can't be sent again: it is gone"> : never
   : Presence<O, "idempotencyKey"> extends "yes" ? O extends { readonly body: ReadableStream } ? Wrong<"a stream can't be sent again: it is gone"> : never
   : Wrong<"sent twice, this could do its work twice: add an idempotencyKey">;
+type ShareFault<O, Wanted> =
+  [Wanted] extends [false] ? never
+  : Presence<O, "baseUrl"> extends "no" ? Wrong<"only a client can share answers: make one with createClient()">
+  : [MethodOf<O>] extends ["GET" | "QUERY"]
+    ? O extends { readonly as: "response" } ? Wrong<"a Response can be read only once, so it can't be shared: read it as something else"> : TimeoutFault<Wanted>
+    : Wrong<"only GET and QUERY can be shared: anything else may do its work each time">;
 type CustomOf<O> = O extends { readonly customHeaders: readonly (infer Name extends string)[] } ? Name : never;
 type RuntimeOf<O> = O extends { readonly runtime: infer R } ? R : "browser";
 
@@ -179,6 +200,7 @@ export type Checked<O, Path extends string = string, Full = O> = IsFallback<O> e
     : K extends "body" ? Or<BodyFault<Full, "json">, O[K]>
     : K extends "headers" ? HeadersOf<O[K], CustomOf<Full>, RuntimeOf<Full>>
     : K extends "timeout" | "totalTimeout" ? Or<TimeoutFault<O[K]>, O[K]>
+    : K extends "dedupe" | "cacheFor" ? Or<ShareFault<Full, O[K]>, O[K]>
     : K extends "retry" ? Or<RetryFault<Full, O[K]>, O[K]>
     : K extends keyof RequestOptions ? O[K]
     : Wrong<"there is no such option">;
