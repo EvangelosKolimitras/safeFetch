@@ -22,6 +22,17 @@ const MISTAKES: readonly (readonly [string, string])[] = [
   [`api.get("/x", { |auth: "token" });`, "Type 'string' is not assignable"],
   [`createClient({ baseUrl: "/api", |auth: bearer({ token: "a" }), headers: { Authorization: "Bearer a" } });`, "auth sends Authorization: leave it out of headers"],
   [`api.invalidate(|"users");`, "a path starts with /"],
+  [`api.sse("/x", { method: "POST", json: {}, |reconnect: true });`, "sent twice, this could do its work twice: add an idempotencyKey"],
+  [`api.sse(|"/x", { schema: User, events: { a: User } });`, "events says what each message is: leave out schema"],
+  [`api.sse("/x", { events: { a: User }, |as: "text" });`, "a schema is for JSON: leave out schema or as"],
+  [`api.sse("/x", { |cacheFor: "5m" });`, "'cacheFor' does not exist"],
+  [`api.sse(|"/x/:id");`, "this path has parameters: add params"],
+  [`api.ndjson("/x", { |until: "[DONE]" });`, "'until' does not exist"],
+  [`api.ndjson("/x", { |shema: User });`, "'shema' does not exist"],
+  [`safeFetch("/x", { as: "none", |onDownload: () => {} });`, "the answer isn't read here, so nobody knows how far it is: read it as text or blob"],
+  [`upload(|"/x", { onUpload: () => {} });`, "there is nothing to upload: add a body"],
+  [`upload("/x", { body: file, onUpload: () => {}, |keepalive: true });`, "an upload doesn't have this option"],
+  [`upload("/x", { body: file, onUpload: (p) => p.loaded, |shema: User });`, "there is no such option"],
   [`api.get("/x", { |shema: User });`, "'shema' does not exist"],
 ];
 
@@ -32,7 +43,8 @@ test("the compiler says what is wrong, where it is", async () => {
   const head = [
     `import { bearer, createClient, safeFetch } from "${root}src/index.ts";`,
     `import { number, object } from "${root}src/check.ts";`,
-    `const User = object({ id: number }); const api = createClient({ baseUrl: "/api" }); export { User, api, safeFetch };`,
+    `import { upload } from "${root}src/upload.ts";`,
+    `const User = object({ id: number }); const api = createClient({ baseUrl: "/api" }); declare const file: Blob; export { User, api, file, safeFetch, upload };`,
   ];
   await Bun.write(`${dir}/mistakes.ts`, [...head, ...MISTAKES.map(([line]) => line.replace("|", ""))].join("\n"));
   await Bun.write(`${dir}/tsconfig.json`, JSON.stringify({ extends: `${root}../../tsconfig.base.json`, compilerOptions: { noEmit: true, lib: ["ES2023", "ES2024.String", "DOM", "DOM.Iterable"] }, files: ["mistakes.ts"] }));

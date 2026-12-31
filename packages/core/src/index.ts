@@ -7,10 +7,11 @@
 export { basic, bearer, custom, secret } from "./auth.ts";
 export type { Auth, AuthHeaders, AuthReason, AuthRequest, Secret, TokenAuth, TokenOptions, TokenSourceOptions } from "./auth.ts";
 export { createClient } from "./client.ts";
-export type { CheckedClient, Client, ClientOptions, GivenClient, Merged, Send } from "./client.ts";
+export type { CheckedClient, Client, ClientOptions, GivenClient, Merged, OpenStream, Send } from "./client.ts";
 export { safeFetch } from "./fetch.ts";
 export { idempotencyKey, type IdempotencyKey } from "./retry.ts";
-export type { AttemptInfo, Fetcher, Hooks, Mock, MockControl } from "./hooks.ts";
+export type { AttemptInfo, Carried, Carrier, Fetcher, Hooks, Mock, MockControl, Progress } from "./hooks.ts";
+export type { CheckedStream, EventSchemas, GivenNdjson, GivenSse, NdjsonOptions, SseMessage, SseOptions, StreamOf, StreamOptions } from "./stream-options.ts";
 export type { ParamNames, ParamsOf } from "./path.ts";
 export type { ServerHeader } from "./headers.ts";
 export type { ParamValue, SearchValue } from "./url.ts";

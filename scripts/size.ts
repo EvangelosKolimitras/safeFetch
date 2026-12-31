@@ -3,12 +3,13 @@ const root = new URL("..", import.meta.url).pathname;
 
 /** Bytes. Raise one only for a feature that is worth it. */
 const BUDGETS: Readonly<Record<string, { readonly code: string; readonly limit: number }>> = {
-  "safeFetch": { code: `export { safeFetch } from "./index.ts";`, limit: 7600 },
-  "createClient": { code: `export { createClient } from "./index.ts";`, limit: 8600 },
-  "safeFetch and checks": { code: `export { safeFetch } from "./index.ts"; export { object, string, number, array } from "./check.ts";`, limit: 8100 },
-  "createClient and bearer": { code: `export { bearer, createClient } from "./index.ts";`, limit: 9400 },
+  "safeFetch": { code: `export { safeFetch } from "./index.ts";`, limit: 8100 },
+  "createClient": { code: `export { createClient } from "./index.ts";`, limit: 10700 },
+  "safeFetch and checks": { code: `export { safeFetch } from "./index.ts"; export { object, string, number, array } from "./check.ts";`, limit: 8600 },
+  "createClient and bearer": { code: `export { bearer, createClient } from "./index.ts";`, limit: 11300 },
+  "upload": { code: `export { upload } from "./upload.ts";`, limit: 9000 },
   "one check": { code: `export { string } from "./check.ts";`, limit: 500 },
-  "nothing": { code: `import "./index.ts"; import "./check.ts"; import "./testing.ts";`, limit: 30 },
+  "nothing": { code: `import "./index.ts"; import "./check.ts"; import "./testing.ts"; import "./upload.ts";`, limit: 30 },
 };
 
 let failed = false;

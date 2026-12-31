@@ -19,6 +19,9 @@ export async function handled(ids: readonly number[]) {
   const saved = await api.post("/users", { json: { name: "Ada" } });
   // Ignored on purpose, for everybody to see
   if (!saved.ok) saved.match({ _: () => undefined });
+  for await (const change of api.sse("/changes", { until: "done" })) {
+    if (!change.ok) return change.error.message;
+  }
   return user.data.name;
 }
 

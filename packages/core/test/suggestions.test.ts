@@ -28,6 +28,8 @@ export async function sample() {
   api.get("/x", { as: "/*clientAs*/" });
   api.get("/x", { headers: { /*clientHeaders*/ } });
   api.request("/x", { method: "/*requestMethod*/" });
+  api.sse("/x/:id", { /*sse*/ });
+  for await (const one of api.sse("/x", { events: { price: Body, halt: Body } })) if (one.ok) { one./*message*/; one.event === "/*event*/"; }
   const made = await known.post("/x", { json: 1 });
   if (!made.ok) made.match({ 422: (e) => e.data./*clientData*/, _: () => 1 });
 }
@@ -101,12 +103,15 @@ test("an editor suggests what can be written", async () => {
   expect(at.get("headers")).not.toContain("Cookie");
   expect(at.get("errors")).toEqual(expect.arrayContaining(["404", "422", "500"]));
   expect(at.get("client")).toEqual(expect.arrayContaining(["origins", "errors", "headers", "onError", "retry", "customHeaders"]));
-  expect(at.get("mock")).toEqual(["reply", "fail"]);
+  expect(at.get("mock")).toEqual(["reply", "events", "lines", "fail"]);
   expect(at.get("methods")).toEqual(expect.arrayContaining(["get", "post", "query", "request"]));
   expect(at.get("clientOptions")).toEqual(expect.arrayContaining(["params", "search", "schema", "retry"]));
   expect(at.get("params")).toEqual(["id", "post"]);
   expect(at.get("clientAs")).toEqual(["blob", "none", "response", "text"]);
   expect(at.get("clientHeaders")).toEqual(expect.arrayContaining(["Authorization"]));
   expect(at.get("requestMethod")).toEqual(expect.arrayContaining(["PROPFIND"]));
+  expect(at.get("sse")).toEqual(expect.arrayContaining(["params", "events", "until", "reconnect", "idleTimeout", "schema"]));
+  expect(at.get("message")).toEqual(expect.arrayContaining(["data", "event", "id"]));
+  expect(at.get("event")).toEqual(expect.arrayContaining(["halt", "price"]));
   expect(at.get("clientData")).toEqual(["text"]);
 }, 20_000);

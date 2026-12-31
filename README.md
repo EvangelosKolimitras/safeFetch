@@ -2,7 +2,7 @@
 
 `fetch()` where every way a request can fail is a typed value you have to handle.
 
-> **Not published yet.** What works today: `safeFetch()`, `createClient()`, `match()`, retries, the built-in checks, `mockFetch()`, the lint rules, token refresh, shared requests and caching. Streaming and an OpenAPI generator are planned.
+> **Not published yet.** What works today: `safeFetch()`, `createClient()`, `match()`, retries, the built-in checks, `mockFetch()`, the lint rules, token refresh, shared requests, caching, streams, and progress for downloads and uploads. An OpenAPI generator is planned.
 
 ```ts
 import { safeFetch } from "safefetch";
@@ -92,13 +92,59 @@ api.invalidate("/users");                   // forget them all
 
 Requests are the same when everything is, headers included, so people never get each other's answers. Each caller has its own `timeout` and `signal`, checks the answer with its own schema, and gets data of its own. A client's `POST`, `PUT`, `PATCH` or `DELETE` forgets what is cached for its path. If a cookie says who someone is, call `api.invalidate()` when they log in or out: a page can't see that cookie. The cache is in memory, holds 500 answers, and doesn't look at the server's `Cache-Control`.
 
+**Messages as they come.** `api.sse()` reads server-sent events, and `api.ndjson()` reads one JSON value per line. Both are read with `for await`. Each item is a result, and a failure is always the last one:
+
+```ts
+const Price = object({ amount: number });
+const Halt = object({ reason: string });
+
+for await (const message of api.sse("/prices", { events: { price: Price, halt: Halt } })) {
+  if (!message.ok) return message.match({ network: () => "Connection lost", _: (e) => e.message });
+  if (message.event === "price") console.log(message.data.amount);
+  else console.log(message.data.reason);
+}
+```
+
+An answer that is written as you read it, asked for with a `POST`:
+
+```ts
+const answer = api.sse("/chat", { method: "POST", json: { question }, schema: object({ text: string }), until: "[DONE]" });
+for await (const part of answer) {
+  if (!part.ok) return part.error.message;
+  console.log(part.data.text);
+}
+```
+
+- Nothing is sent before you read, and each loop sends a request of its own. `break` closes the connection.
+- A `GET` or `QUERY` of `api.sse()` connects again when the connection ends, also when the server ends it, and says the last `id` it got, as the browser's `EventSource` does. It gives up after 10 times in a row without a message, or as many as `retry` says. For a stream that has an end, use `until` or `reconnect: false`, or let the server answer 204.
+- A `POST` is never sent again. With `until`, one that breaks off is a failure and not a short answer.
+- `timeout` is for the start of the answer. Add `idleTimeout: "1m"` to notice a connection that is dead: nothing came for that long, not even a comment.
+- Events you don't list in `events` are left out. Without `events` or `schema`, `data` is `unknown`; with `as: "text"` it is the text.
+
+**How far it is.** `onDownload` is called as an answer arrives:
+
+```ts
+const report = await api.get("/report", { as: "blob", timeout: false, onDownload: ({ loaded, total }) => console.log(loaded, total) });
+```
+
+`total` is `undefined` when the server doesn't say how much there is, or packs the answer. `fetch()` can't say how far an upload is, so those are in an entry of their own, for browsers only:
+
+```ts
+import { upload, withProgress } from "safefetch/upload";
+
+const sent = await upload("/api/photos", { body: file, onUpload: ({ loaded, total }) => console.log(loaded, total) });
+const same = await api.post("/photos", { body: file, fetch: withProgress(({ loaded }) => console.log(loaded)) });
+```
+
+An upload may take as long as it moves, and times out when it stands still for 30 seconds. If you or the client set a `timeout`, that is for all of it.
+
 ## What can go wrong
 
 | `kind` | When |
 |---|---|
 | `invalid-request` | It can't be sent as written: `reason` says why |
 | `network` | No answer: no connection, a bad certificate, CORS, an ad blocker |
-| `timeout` | It took longer than `timeout`, which is `"30s"` unless you set it, or than `totalTimeout` |
+| `timeout` | It took longer than `timeout`, which is `"30s"` unless you set it, or than `totalTimeout`; or a stream or upload stood still |
 | `aborted` | Your `signal` was aborted |
 | `auth` | There were no credentials to send, or `refresh` gave no new ones |
 | `http` | The server answered with a status that isn't a success |
@@ -161,6 +207,13 @@ const api = createClient({ baseUrl: "/api", fetch: mock });
 mock.on("GET /users/:id").reply(200, { id: 1, name: "Ada" });
 mock.on("POST /users").reply(422, { fields: ["name"] });
 mock.on("GET /reports").fail("timeout");
+```
+
+Streams have answers of their own. After the last one the server says that there is no more, so the loop ends:
+
+```ts
+mock.on("GET /prices").events([{ event: "price", data: { amount: 1 } }]);
+mock.on("GET /export").lines([{ id: 1 }, { id: 2 }], { cut: true });    // then the connection breaks off
 ```
 
 A failed try doesn't wait here, and a request nobody set up fails the test.

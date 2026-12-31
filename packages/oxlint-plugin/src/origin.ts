@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import type { Context, Definition, ESTree } from "@oxlint/plugins";
 import { exportOf, packageExport } from "./module.ts";
-import { METHODS, PACKAGE, STREAMS, type Origin } from "./names.ts";
+import { METHODS, isPackage, STREAMS, type Origin } from "./names.ts";
 import { isFunction, keyOf, returnsOf, unwrap, variableOf, type AnyFunction, type Node } from "./syntax.ts";
 
 /** How far a value is followed back to where it came from. */
@@ -25,7 +25,7 @@ export class Origins {
   /** Whether the file imports anything a request could come from. */
   hasAny(): boolean {
     return this.#context.sourceCode.ast.body.some((statement) => statement.type === "ImportDeclaration" && (
-      statement.source.value === PACKAGE || this.#isListed(statement.source.value)
+      isPackage(statement.source.value) || this.#isListed(statement.source.value)
       || statement.specifiers.some((one) => one.type === "ImportNamespaceSpecifier" || this.#export(statement.source.value, importedName(one)) !== null)
     ));
   }
@@ -82,7 +82,7 @@ export class Origins {
     if (parent?.type !== "ImportDeclaration") return null;
     const from = parent.source.value;
     const name = importedName(node);
-    if (from === PACKAGE) return name === "*" ? "package" : packageExport(name);
+    if (isPackage(from)) return name === "*" ? "package" : packageExport(name);
     if (this.#isListed(from)) return "client";
     return this.#export(from, name);
   }
@@ -149,15 +149,21 @@ export class Origins {
     if (type?.type === "TSTypeQuery") return type.exprName.type === "Identifier" ? this.of(type.exprName, depth) : null;
     if (type?.type !== "TSTypeReference" || type.typeName.type !== "Identifier") return null;
     const def = variableOf(this.#context.sourceCode, type.typeName)?.defs[0];
-    return def?.parent?.type === "ImportDeclaration" && def.parent.source.value === PACKAGE && def.node.type === "ImportSpecifier"
+    return def?.parent?.type === "ImportDeclaration" && isPackage(def.parent.source.value) && def.node.type === "ImportSpecifier"
       && def.node.imported.type === "Identifier" && def.node.imported.name === "Client" ? "client" : null;
   }
 
-  /** A function that gives nothing but a request's result sends a request itself. */
+  /** A function that gives nothing but a request's result sends a request itself, and one that gives a stream opens it. */
   #function(fn: AnyFunction, depth: number): Origin | null {
     if (fn.generator) return null;
     const returned = returnsOf(this.#context.sourceCode, fn);
-    return returned.length > 0 && returned.every((one) => this.#isResult(one, depth)) ? "request" : null;
+    if (returned.length === 0) return null;
+    if (returned.every((one) => this.#isResult(one, depth))) return "request";
+    return !fn.async && returned.every((one) => this.#isStream(unwrap(one), depth)) ? "stream" : null;
+  }
+
+  #isStream(value: Node, depth: number): boolean {
+    return value.type === "CallExpression" && this.of(value.callee, depth) === "stream";
   }
 
   #isResult(node: Node, depth: number): boolean {

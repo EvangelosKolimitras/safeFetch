@@ -38,12 +38,29 @@ export interface MockCall {
   readonly body: string;
 }
 
+/** One server-sent event of a mock. */
+export interface MockEvent {
+  readonly data: unknown;
+  /** `"message"` when left out. */
+  readonly event?: string;
+  readonly id?: string;
+}
+
 /** What a route answers. More than one: in this order, and the last one from then on. */
 export interface Answers {
   /** Answer with a status and, as JSON, this data. */
   reply(status: HttpStatus, data?: unknown, headers?: Readonly<Record<string, string>>): Answers;
   /** Answer with whatever this makes of the request. */
   reply(answer: (call: MockCall) => Response | Promise<Response>): Answers;
+  /**
+   * Answer with server-sent events, then end the connection; with `cut`, as
+   * if it broke off. `data` that isn't text is sent as JSON. When a stream
+   * connects again after the last of its answers, the server says that there
+   * is no more, so a test comes to its end.
+   */
+  events(events: readonly MockEvent[], options?: { readonly cut?: boolean }): Answers;
+  /** Answer with these values as JSON, one on each line; with `cut`, as if the connection broke off after them. */
+  lines(values: readonly unknown[], options?: { readonly cut?: boolean }): Answers;
   /** Fail as if there were no connection, or the time had run out: without waiting for it. */
   fail(kind: "network" | "timeout"): Answers;
 }
@@ -64,6 +81,8 @@ interface Entry {
   readonly matches: (method: string, url: URL, basePath: string) => Record<string, string> | undefined;
   readonly answers: Answer[];
   used: number;
+  /** Its last answer is a stream, which comes once. */
+  once: boolean;
 }
 
 /**
@@ -83,19 +102,24 @@ export function mockFetch(options: { readonly origin?: string } = {}): MockFetch
       calls.length = 0;
     },
     on(route) {
-      const entry: Entry = { route, matches: matcher(route), answers: [], used: 0 };
+      const entry: Entry = { route, matches: matcher(route), answers: [], used: 0, once: false };
       entries.unshift(entry);
+      const add = (answer: Answer, once: boolean = false): Answers => {
+        entry.answers.push(answer);
+        entry.once = once;
+        return answers;
+      };
       const answers: Answers = {
         reply(first: HttpStatus | ((call: MockCall) => Response | Promise<Response>), data?: unknown, headers?: Readonly<Record<string, string>>) {
-          entry.answers.push(typeof first === "function" ? first : () => respond(first, data, headers));
-          return answers;
+          return add(typeof first === "function" ? first : () => respond(first, data, headers));
         },
+        events: (events, how) => add(() => streamed("text/event-stream", events.map(asEvent), how), true),
+        lines: (values, how) => add(() => streamed("application/x-ndjson", values.map((value) => `${JSON.stringify(value)}\n`), how)),
         fail(kind) {
-          entry.answers.push((_, control) => {
+          return add((_, control) => {
             if (kind === "timeout") control.expire();
             throw new TypeError(`mockFetch: ${kind}`);
           });
-          return answers;
         },
       };
       return answers;
@@ -111,7 +135,7 @@ export function mockFetch(options: { readonly origin?: string } = {}): MockFetch
         const call: MockCall = { method: request.method, url: request.url, params, search: url.searchParams, headers: request.headers, body };
         calls.push(call);
         request.signal.throwIfAborted();
-        return answer(call, control);
+        return entry.once && entry.used > entry.answers.length ? new Response(null, { status: 204 }) : answer(call, control);
       }
       const known = entries.map((entry) => entry.route).join(", ") || "nothing";
       const error = new Error(`mockFetch has no answer for ${request.method} ${url.pathname}. It has: ${known}`);
@@ -139,6 +163,25 @@ function matcher(route: string): Entry["matches"] {
     }
     return params;
   };
+}
+
+const asEvent = ({ data, event, id }: MockEvent): string => [
+  ...(event === undefined ? [] : [`event: ${event}`]),
+  ...(id === undefined ? [] : [`id: ${id}`]),
+  ...(typeof data === "string" ? data : JSON.stringify(data)).split("\n").map((line) => `data: ${line}`),
+].join("\n") + "\n\n";
+
+function streamed(contentType: string, parts: readonly string[], { cut = false }: { readonly cut?: boolean } = {}): Response {
+  let next = 0;
+  const encoder = new TextEncoder();
+  return new Response(new ReadableStream({
+    pull(controller) {
+      const part = parts[next++];
+      if (part !== undefined) controller.enqueue(encoder.encode(part));
+      else if (cut) controller.error(new TypeError("mockFetch: the connection broke off"));
+      else controller.close();
+    },
+  }), { headers: { "Content-Type": contentType } });
 }
 
 function respond(status: HttpStatus, data: unknown, headers: Readonly<Record<string, string>> = {}): Response {

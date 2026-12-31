@@ -6,7 +6,7 @@
  */
 import { dirname, resolve } from "node:path";
 import { read, type Text } from "./files.ts";
-import { METHODS, PACKAGE, STREAMS, type Origin } from "./names.ts";
+import { METHODS, isPackage, STREAMS, type Origin } from "./names.ts";
 import { aliased } from "./paths.ts";
 
 const EXTENSIONS = ["", ".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", "/index.ts", "/index.tsx", "/index.js"];
@@ -31,10 +31,10 @@ export function exportOf(from: string, specifier: string, name: string, depth: n
     const local = localNames(names).find((one) => one.as === name)?.name;
     if (local === undefined) continue;
     if (source === undefined) return localOf(file, local, depth);
-    return source === PACKAGE ? packageExport(local) : exportOf(path, source, local, depth - 1);
+    return isPackage(source) ? packageExport(local) : exportOf(path, source, local, depth - 1);
   }
   for (const [, source = ""] of text.matchAll(/\bexport\s*\*\s*from\s*["']([^"']+)["']/g)) {
-    const origin = source === PACKAGE ? packageExport(name) : exportOf(path, source, name, depth - 1);
+    const origin = isPackage(source) ? packageExport(name) : exportOf(path, source, name, depth - 1);
     if (origin !== null) return origin;
   }
   return null;
@@ -42,7 +42,7 @@ export function exportOf(from: string, specifier: string, name: string, depth: n
 
 /** What safeFetch's own export is. */
 export function packageExport(name: string): Origin | null {
-  return name === "safeFetch" ? "request" : name === "createClient" ? "createClient" : null;
+  return name === "safeFetch" || name === "upload" ? "request" : name === "createClient" ? "createClient" : null;
 }
 
 /** What a name is inside that file. */
@@ -50,7 +50,7 @@ function localOf(file: Text, name: string, depth: number): Origin | null {
   const { path, text } = file;
   for (const { names, source } of importsOf(file)) {
     const imported = names.find((one) => one.as === name)?.name;
-    if (imported !== undefined) return source === PACKAGE ? packageExport(imported) : exportOf(path, source, imported, depth - 1);
+    if (imported !== undefined) return isPackage(source) ? packageExport(imported) : exportOf(path, source, imported, depth - 1);
   }
   const variable = new RegExp(`\\b(?:const|let|var)\\s+${escaped(name)}\\s*(:[^=]*)?=\\s*`).exec(text);
   if (variable !== null) {
@@ -58,7 +58,7 @@ function localOf(file: Text, name: string, depth: number): Origin | null {
     const made = /^([\w$.]+)\s*[(<]/.exec(value)?.[1];
     if (made !== undefined && isCreate(file, made)) return "client";
     const type = /^:\s*([\w$]+)/.exec(variable[1] ?? "")?.[1];
-    if (type !== undefined && importsOf(file).some(({ names, source }) => source === PACKAGE && names.some((one) => one.as === type && one.name === "Client"))) return "client";
+    if (type !== undefined && importsOf(file).some(({ names, source }) => isPackage(source) && names.some((one) => one.as === type && one.name === "Client"))) return "client";
     const arrow = /^(?:async\s*)?(?:<[^>]*>\s*)?(?:[\w$]+|\([^)]*\))\s*(?::[^={]*)?=>\s*(?:\{\s*return\b)?/.exec(value);
     return arrow === null ? null : requestAt(file, value.slice(arrow[0].length), depth);
   }
@@ -96,7 +96,7 @@ function afterCall(code: string, start: number): string | undefined {
 
 function isCreate(file: Text, callee: string): boolean {
   const [object = "", member] = callee.split(".");
-  return importsOf(file).some(({ names, source }) => source === PACKAGE && names.some((one) =>
+  return importsOf(file).some(({ names, source }) => isPackage(source) && names.some((one) =>
     member === undefined ? one.as === object && one.name === "createClient" : one.as === object && one.name === "*" && member === "createClient"));
 }
 

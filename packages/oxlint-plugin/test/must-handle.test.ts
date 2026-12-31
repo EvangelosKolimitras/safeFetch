@@ -105,6 +105,9 @@ tester.run("several results", mustHandle, {
     wrong(`await Promise.allSettled([api.get("/a")]);`, "dropped"),
     wrong(`for await (const r of api.sse("/a")) if (r.ok) go();`, r),
     wrong(`for await (const { data } of api.ndjson("/a")) go(data);`, "unasked"),
+    wrong(`const rows = await Array.fromAsync(api.ndjson("/a")); for (const r of rows) if (r.ok) go(r.data);`, { variable: "rows" }),
+    wrong(`const open = (id) => api.sse("/a", { search: { id } }); for await (const r of open(1)) if (r.ok) go();`, r),
+    wrong(`api.sse("/a");`, "dropped"),
   ],
   valid: [
     right(`const [a, b] = await Promise.all([api.get("/a"), api.get("/b")]); a.match(h); b.match(h);`),
@@ -114,6 +117,8 @@ tester.run("several results", mustHandle, {
     right(`const all = await Promise.all(items.map(() => api.get("/a"))); for (const one of all) one.match(h);`),
     right(`const all = [...await Promise.all(items.map(() => api.get("/a")))]; show(all);`),
     right(`for await (const one of api.sse("/a")) one.match(h);`),
+    right(`const rows = await Array.fromAsync(api.ndjson("/a")); for (const one of rows) if (!one.ok) show(one.error);`),
+    right(`const open = (id) => api.sse("/a", { search: { id } }); for await (const one of open(1)) if (!one.ok) return one;`),
     right(`const load = () => Promise.all([api.get("/a"), api.get("/b")]);`),
   ],
 });
@@ -168,5 +173,16 @@ tester.run("clients of other files", mustHandle, {
     from(`import { api } from "@/api"; api.get("/a");`),
     { ...from(`import { api } from "@/none"; import { api as b } from "elsewhere"; api.get("/a"); b.get("/a");`), filename: `${import.meta.dir}/files/app/src/page.ts` },
     { ...from(`import { api } from "../other/api"; api.get("/a");`), options: [{ clients: ["test/hooks/api.ts"] }] },
+  ],
+});
+
+tester.run("uploads", mustHandle, {
+  invalid: [
+    { name: "alone", code: `import { upload } from "safefetch/upload"; await upload("/a", { body, onUpload });`, errors: [{ messageId: "dropped" }] },
+    { name: "all of it", code: `import * as up from "safefetch/upload"; const r = await up.upload("/a", { body, onUpload }); if (r.ok) go();`, errors: [{ messageId: "variable" }] },
+  ],
+  valid: [
+    { name: "handled", code: `import { upload } from "safefetch/upload"; const r = await upload("/a", { body, onUpload }); if (!r.ok) show(r.error);` },
+    { name: "somebody else's", code: `import { upload } from "./mine"; await upload("/a");` },
   ],
 });

@@ -42,7 +42,7 @@ export type InvalidReason =
   | "invalid-header"
   /** `json` can't be written as JSON: a circular object, a `BigInt`. */
   | "unserializable-json"
-  /** `timeout`, `totalTimeout` or `cacheFor` isn't a duration such as `"30s"`, or is longer than a timer can be. */
+  /** `timeout`, `totalTimeout`, `idleTimeout` or `cacheFor` isn't a duration such as `"30s"`, or is longer than a timer can be. */
   | "invalid-timeout"
   /** `fetch()` refuses another option, or a pair of them. */
   | "invalid-option";
@@ -71,8 +71,12 @@ export interface NetworkFailure extends FailureInfo {
 /** The time ran out. */
 export interface TimeoutFailure extends FailureInfo {
   readonly kind: "timeout";
-  /** Which limit it was: `timeout`, `totalTimeout`, or a `signal` from `AbortSignal.timeout()`. */
-  readonly limit: "attempt" | "total" | "signal";
+  /**
+   * Which limit it was: `timeout`, `totalTimeout`, a `signal` from
+   * `AbortSignal.timeout()`, or `"idle"`: nothing came for a stream's
+   * `idleTimeout`, or an upload stood still.
+   */
+  readonly limit: "attempt" | "total" | "idle" | "signal";
 }
 
 /** Your `signal` was aborted. */

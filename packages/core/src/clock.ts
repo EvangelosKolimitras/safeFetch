@@ -1,12 +1,20 @@
 /** Why a request ended before its answer was there. */
 export type Ended =
-  | { readonly kind: "timeout"; readonly limit: "attempt" | "total" | "signal"; readonly why: string }
+  | { readonly kind: "timeout"; readonly limit: "attempt" | "total" | "idle" | "signal"; readonly why: string }
   | { readonly kind: "aborted"; readonly reason: unknown; readonly why: string };
+
+/** What a {@link Clock} measures: one try, all of them, or how long nothing has moved. */
+type Limit = "attempt" | "total" | "idle";
+const SAID: Readonly<Record<Limit, string>> = {
+  attempt: "no complete answer in time (timeout)",
+  total: "no complete answer in time (totalTimeout)",
+  idle: "nothing moved for too long",
+};
 
 /** What a {@link Clock} aborts with, so it can tell its own reason from any other. */
 class Expired {
-  readonly limit: "attempt" | "total";
-  constructor(limit: "attempt" | "total") {
+  readonly limit: Limit;
+  constructor(limit: Limit) {
     this.limit = limit;
   }
 }
@@ -15,13 +23,21 @@ class Expired {
 export class Clock {
   readonly signal: AbortSignal;
   readonly #own = new AbortController();
-  readonly #limit: "attempt" | "total";
-  readonly #timer: ReturnType<typeof setTimeout> | undefined;
+  readonly #limit: Limit;
+  readonly #ms: number | undefined;
+  #timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(limit: "attempt" | "total", ms: number | undefined, signal: AbortSignal | undefined) {
+  constructor(limit: Limit, ms: number | undefined, signal: AbortSignal | undefined) {
     this.#limit = limit;
+    this.#ms = ms;
     this.signal = signal === undefined ? this.#own.signal : AbortSignal.any([signal, this.#own.signal]);
-    if (ms !== undefined) this.#timer = setTimeout(() => this.expire(), ms);
+    this.restart();
+  }
+
+  /** Measure from now on. */
+  restart(): void {
+    this.stop();
+    if (this.#ms !== undefined) this.#timer = setTimeout(() => this.expire(), this.#ms);
   }
 
   /** The time is up. */
@@ -33,7 +49,7 @@ export class Clock {
   why(): Ended | undefined {
     if (!this.signal.aborted) return undefined;
     const reason: unknown = this.signal.reason;
-    if (reason instanceof Expired) return { kind: "timeout", limit: reason.limit, why: `no complete answer in time (${reason.limit === "total" ? "totalTimeout" : "timeout"})` };
+    if (reason instanceof Expired) return { kind: "timeout", limit: reason.limit, why: SAID[reason.limit] };
     const timedOut = typeof reason === "object" && reason !== null && "name" in reason && reason.name === "TimeoutError";
     return timedOut ? { kind: "timeout", limit: "signal", why: "its signal ran out of time" } : { kind: "aborted", reason, why: "aborted" };
   }

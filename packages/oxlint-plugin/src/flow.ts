@@ -119,6 +119,8 @@ export class Flow {
   /** A result given to a function: `Promise.all()` and the like pass it on, and any other may handle it. */
   #argument(call: Extract<Node, { type: "CallExpression" }>, node: Node, shape: Shape): Loss | undefined {
     const { callee } = call;
+    // Array.fromAsync(api.ndjson("/x"))
+    if (callee.type === "MemberExpression" && isGlobal(this.#source, callee.object, "Array") && keyOf(callee.property, callee.computed) === "fromAsync" && call.arguments.length === 1) return shape.many ? this.#value(call, MANY) : undefined;
     if (callee.type !== "MemberExpression" || !isGlobal(this.#source, callee.object, "Promise") || call.arguments[0] !== node) return undefined;
     switch (keyOf(callee.property, callee.computed)) {
       case "all": case "allSettled": return shape.many ? this.#value(call, shape) : undefined;

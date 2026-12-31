@@ -1,4 +1,5 @@
 import { safeFetch, type Client, type RequestError } from "safefetch";
+import { withProgress, upload } from "safefetch/upload";
 import { api, loadUser, User } from "@/api";
 import { api as same } from "./api.ts";
 
@@ -18,6 +19,11 @@ export async function mistakes(ids: readonly number[], client: Client) {
   });
   button.addEventListener("click", () => api.post("/clicks", { json: {} })); // ✗ safefetch/must-handle
   await fetch("/raw"); // ✗ safefetch/no-raw-fetch
+  for await (const change of api.sse("/changes", { schema: User })) { // ✗ safefetch/must-handle
+    if (change.ok) show(change.data.name);
+  }
+  await upload("/photos", { body: new Blob(), onUpload: ({ loaded }) => show(String(loaded)) }); // ✗ safefetch/must-handle
+  await api.post("/photos", { body: new Blob(), fetch: withProgress(() => {}) }); // ✗ safefetch/must-handle
   loadUser(2); // ✗ safefetch/must-handle typescript/no-floating-promises
 }
 

@@ -38,6 +38,7 @@ await Bun.write(`${app}/package.json`, JSON.stringify({ name: "app", type: "modu
 await Bun.write(`${app}/app.ts`, `
 import { bearer, createClient, safeFetch, type Result } from "safefetch";
 import { mockFetch } from "safefetch/testing";
+import { upload } from "safefetch/upload";
 import { number, object, string, type Infer } from "safefetch/check";
 
 const User = object({ id: number, name: string });
@@ -71,6 +72,23 @@ export async function shared(url: string): Promise<string> {
   return [...all, kept].every((one) => one.ok) && counts.ok ? counts.data : "failed";
 }
 
+/** Streams: a connection that ends and goes on, one that breaks off, lines, and how far a download is. */
+export async function streams(url: string): Promise<string> {
+  const api = createClient({ baseUrl: url.slice(0, -1) });
+  const got: string[] = [];
+  for await (const message of api.sse("/events", { events: { tick: number } })) got.push(message.ok ? \`\${message.event}\${message.data}#\${message.id}\` : message.error.kind);
+  for await (const message of api.sse("/broken", { method: "POST", json: {}, until: "done" })) got.push(message.ok ? String(message.data) : message.error.kind);
+  for await (const line of api.ndjson("/lines", { schema: User })) got.push(line.ok ? line.data.name : line.error.kind);
+  let last = "";
+  const file = await api.get("/lines", { as: "text", onDownload: ({ loaded, total }) => { last = \`\${loaded}/\${total}\`; } });
+  return [...got, file.ok ? last : file.error.kind].join(" ");
+}
+/** There is no XMLHttpRequest here, and that is said. */
+export async function uploads(url: string): Promise<string> {
+  const sent = await upload(url, { body: "x", onUpload: () => {} });
+  return sent.ok ? "sent" : sent.error.kind;
+}
+
 /** Every way a request can end, by kind: Node's \`fetch()\` and Bun's don't fail alike. */
 export async function kinds(url: string): Promise<string> {
   const ends = await Promise.all([
@@ -90,11 +108,28 @@ export const wrong = () => safeFetch("/x", { json: {} });
 `);
 await Bun.write(`${app}/run.mjs`, `
 import { createServer } from "node:http";
-import { kinds, main, mocked, shared } from "./app.js";
+import { kinds, main, mocked, shared, streams, uploads } from "./app.js";
 const counts = {};
+let connected = 0;
 const server = createServer((request, response) => {
   if (request.url === "/slow") return;
   if (request.url === "/half") return void response.write("[1,");
+  if (request.url === "/events") {
+    if (++connected === 3) { response.statusCode = 204; return void response.end(); }
+    response.setHeader("Content-Type", "text/event-stream");
+    response.write(\`retry: 1\\nid: \${connected}\\nevent: tick\\nda\`);
+    return void setTimeout(() => { response.write(\`ta: \${(request.headers["last-event-id"] ?? 0) * 10 + 1}\\n\\n\`); setTimeout(() => connected === 1 ? response.destroy() : response.end(), 20); }, 5);
+  }
+  if (request.url === "/broken") {
+    response.setHeader("Content-Type", "text/event-stream");
+    response.write("data: 5\\n\\n");
+    return void setTimeout(() => response.destroy(), 20);
+  }
+  if (request.url === "/lines") {
+    const text = JSON.stringify({ id: 1, name: "Ada" }) + "\\n" + JSON.stringify({ id: 2, name: "Grace" });
+    response.setHeader("Content-Length", text.length);
+    return void response.end(text);
+  }
   if (request.url === "/text") return void response.end("text");
   if (request.url === "/refresh") return void setTimeout(() => response.end(JSON.stringify("new")), 20);
   if (["/a", "/b", "/counts"].includes(request.url)) {
@@ -108,10 +143,10 @@ const server = createServer((request, response) => {
 });
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
 const url = \`http://127.0.0.1:\${server.address().port}/\`;
-const said = \`\${await main(url)}: \${await kinds(url)}, \${await mocked()}, \${await shared(url)}\`;
+const said = \`\${await main(url)}: \${await kinds(url)}, \${await mocked()}, \${await shared(url)}, \${await streams(url)}, \${await uploads(url)}\`;
 server.close();
 server.closeAllConnections();
-if (said !== "Ada, Not Found: timeout timeout aborted timeout parse network invalid-request ok, Grace 2, /a!,1 /a,1 /b!,1 /b,1 /counts,1") throw new Error(said);
+if (said !== "Ada, Not Found: timeout timeout aborted timeout parse network invalid-request ok, Grace 2, /a!,1 /a,1 /b!,1 /b,1 /counts,1, tick1#1 tick11#2 5 network Ada Grace 45/45, invalid-request") throw new Error(said);
 `);
 
 const shared = { target: "ES2023", module: "NodeNext", types: [], lib: ["ES2023", "DOM", "DOM.Iterable"], skipLibCheck: false };

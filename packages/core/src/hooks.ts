@@ -1,4 +1,5 @@
 import type { ReadonlyHeaders, SentRequest } from "./errors.ts";
+import type { HttpMethod } from "./method.ts";
 import type { RequestError } from "./result.ts";
 
 /** One try of a request. */
@@ -42,5 +43,35 @@ export interface Mock {
   readonly answer: (request: Request, control: MockControl) => Promise<Response>;
 }
 
-/** What sends the requests: `fetch()`, one like it, or a {@link Mock}. */
-export type Fetcher = ((request: Request) => Promise<Response>) | Mock;
+/** How far a body is, in bytes. */
+export interface Progress {
+  readonly loaded: number;
+  /** How many there will be; `undefined` when nobody says. */
+  readonly total: number | undefined;
+}
+
+/** What a {@link Carrier} sends. */
+export interface Carried {
+  readonly url: URL;
+  readonly method: HttpMethod;
+  readonly headers: Headers;
+  readonly body: BodyInit | undefined;
+  readonly signal: AbortSignal;
+  /** The options that only `fetch()` knows. */
+  readonly options: object;
+  /** Some of it is on its way: the time starts again. */
+  readonly moved: () => void;
+  /** Something of yours threw: the request then rejects with it. */
+  readonly bug: (error: unknown) => void;
+}
+
+/** Sends a body and says how far it is, which `fetch()` can't: `withProgress()` from `safefetch/upload` makes one. */
+export interface Carrier {
+  /** @internal */
+  readonly carry: (sent: Carried) => Promise<Response>;
+  /** @internal */
+  readonly refuses: (sent: Pick<Carried, "body" | "options">) => string | undefined;
+}
+
+/** What sends the requests: `fetch()`, one like it, a {@link Mock} or a {@link Carrier}. */
+export type Fetcher = ((request: Request) => Promise<Response>) | Mock | Carrier;

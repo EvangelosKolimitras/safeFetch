@@ -1,7 +1,7 @@
 import type { Auth } from "./auth.ts";
 import type { Duration } from "./duration.ts";
 import type { HeadersOf } from "./headers.ts";
-import type { Fetcher } from "./hooks.ts";
+import type { Fetcher, Progress } from "./hooks.ts";
 import type { JsonOf } from "./json.ts";
 import type { BodylessMethod, HttpMethod, IdempotentMethod } from "./method.ts";
 import type { CheckedParams, ParamsOf, UrlFault } from "./path.ts";
@@ -53,6 +53,12 @@ export interface SendOptions extends Pick<RequestInit, "cache" | "credentials" |
    * client's goes only to its `baseUrl`; `false` sends a request without it.
    */
   readonly auth?: Auth | false;
+  /**
+   * Called as the answer arrives, once with nothing and then with each part of
+   * it. Only for an answer that is a success. One that is asked for with this
+   * is never shared or cached. For uploads there is `safefetch/upload`.
+   */
+  readonly onDownload?: (progress: Progress) => void;
   /** Send a `GET` or `QUERY` once when several are the same at the same time, headers and all. For a client and its requests. */
   readonly dedupe?: boolean;
   /**
@@ -98,7 +104,7 @@ export interface RequestOptions extends SendOptions, AnswerOptions {}
  * all TypeScript knows, and a message then would hide its suggestions.
  * `any` can be anything, so it may be there.
  */
-type Presence<O, K extends PropertyKey> =
+export type Presence<O, K extends PropertyKey> =
   K extends keyof O
     ? unknown extends O[K] ? (0 extends 1 & O[K] ? "maybe" : "no") : [O[K]] extends [null | undefined] ? "no" : {} extends Pick<O, K> ? "maybe" : undefined extends O[K] ? "maybe" : null extends O[K] ? "maybe" : "yes"
     : "no";
@@ -106,7 +112,7 @@ type Presence<O, K extends PropertyKey> =
 /** The methods the request may have. */
 type MethodOf<O> = O extends { readonly method?: infer M } ? Exclude<M, undefined> | (Presence<O, "method"> extends "yes" ? never : "GET") : "GET";
 type MayBe<O, M> = [Extract<MethodOf<O>, M>] extends [never] ? false : true;
-type Is<O, M> = [MethodOf<O>] extends [M] ? true : false;
+export type Is<O, M> = [MethodOf<O>] extends [M] ? true : false;
 
 /** Whether errors have a declared shape. The answer to HEAD has no body to have one. */
 type Declares<O> = Is<O, "HEAD"> extends true ? "no" : Presence<O, "errors">;
@@ -156,8 +162,8 @@ export type MethodFault<O> =
 type BodyFault<O, Other extends "json" | "body"> =
   MayBe<O, BodylessMethod> extends true ? Wrong<"GET and HEAD have no body: set another method">
   : Presence<O, Other> extends "no" ? never : Wrong<"send json or body, not both">;
-type TimeoutFault<T> = T extends `-${string}` | "0ms" | "0s" | "0m" ? Wrong<"a time limit is longer than zero"> : never;
-type RetryFault<O, Retry> =
+export type TimeoutFault<T> = T extends `-${string}` | "0ms" | "0s" | "0m" ? Wrong<"a time limit is longer than zero"> : never;
+export type RetryFault<O, Retry> =
   [Retry] extends [false | 0] ? never
   : `${Retry & number}` extends `-${string}` | `${string}.${string}` ? Wrong<"retry is how many times to send the request again">
   : [Exclude<MethodOf<O>, IdempotentMethod>] extends [never] ? O extends { readonly body: ReadableStream } ? Wrong<"a stream can't be sent again: it is gone"> : never
@@ -169,17 +175,22 @@ type ShareFault<O, Wanted> =
   : [MethodOf<O>] extends ["GET" | "QUERY"]
     ? O extends { readonly as: "response" } ? Wrong<"a Response can be read only once, so it can't be shared: read it as something else"> : TimeoutFault<Wanted>
     : Wrong<"only GET and QUERY can be shared: anything else may do its work each time">;
+type DownloadFault<O, Full> =
+  Is<Full, "HEAD"> extends true ? Wrong<"the answer to HEAD has no body to download">
+  : Full extends { readonly as: "response" | "none" } ? Wrong<"the answer isn't read here, so nobody knows how far it is: read it as text or blob">
+  : O extends { readonly dedupe: true } | { readonly cacheFor: Duration } ? Wrong<"an answer that is shared can't say how far it is: leave out dedupe and cacheFor">
+  : never;
 type CustomOf<O> = O extends { readonly customHeaders: readonly (infer Name extends string)[] } ? Name : never;
 type RuntimeOf<O> = O extends { readonly runtime: infer R } ? R : "browser";
 
-type Or<Fault, Fine> = [Fault] extends [never] ? Fine : Fault;
+export type Or<Fault, Fine> = [Fault] extends [never] ? Fine : Fault;
 
 /**
  * Whether these aren't the options but all TypeScript has left when one of
  * them has the wrong type. It says so at that option: a message at another
  * one, about options nobody wrote, would only hide it.
  */
-export type IsFallback<O> = "integrity" extends keyof O ? ([Omit<GivenOptions, "method">] extends [O] ? true : false) : false;
+export type IsFallback<O, Given = GivenOptions> = "integrity" extends keyof O ? ([Omit<Given, "method">] extends [O] ? true : false) : false;
 
 /**
  * The options as given, with a message in place of each one that is wrong or
@@ -189,7 +200,7 @@ export type IsFallback<O> = "integrity" extends keyof O ? ([Omit<GivenOptions, "
  * with them is said at `as` or `method`: a type that depends on `O` would keep
  * TypeScript from inferring `(value) => typeof value === "string"`.
  */
-export type Checked<O, Path extends string = string, Full = O> = IsFallback<O> extends true ? O : {
+export type Checked<O, Path extends string = string, Full = O, Given = GivenOptions> = IsFallback<O, Given> extends true ? O : {
   readonly [K in keyof O]:
     K extends "schema" ? unknown
     : K extends "errors" ? { readonly [S in keyof O[K]]: S extends FailureStatus | `${FailureStatus}` ? unknown : Wrong<"no request fails with this status"> }
@@ -201,6 +212,7 @@ export type Checked<O, Path extends string = string, Full = O> = IsFallback<O> e
     : K extends "headers" ? HeadersOf<O[K], CustomOf<Full>, RuntimeOf<Full>>
     : K extends "timeout" | "totalTimeout" ? Or<TimeoutFault<O[K]>, O[K]>
     : K extends "dedupe" | "cacheFor" ? Or<ShareFault<Full, O[K]>, O[K]>
+    : K extends "onDownload" ? Or<DownloadFault<O, Full>, O[K]>
     : K extends "retry" ? Or<RetryFault<Full, O[K]>, O[K]>
     : K extends keyof RequestOptions ? O[K]
     : Wrong<"there is no such option">;
