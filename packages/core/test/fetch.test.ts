@@ -74,7 +74,7 @@ describe("a status that isn't a success", () => {
 
   test.each(sendable)("%i", async (code) => {
     // A redirect without Location is an answer like any other
-    const error = errorOf(await safeFetch(`${at}/status/${code}`));
+    const error = errorOf(await safeFetch(`${at}/status/${code}`, { retry: false }));
     expect(error).toMatchObject({ kind: "http", status: code, code, name: statusName(code), class: `${Math.floor(code / 100)}xx` });
     expect(error.message).toBe(`GET ${at}/status/${code}: the server answered ${code} ${statusName(code)}`);
   });
@@ -103,7 +103,7 @@ describe("a status that isn't a success", () => {
     expect(errorOf(await safeFetch(`${at}/status/409?body=oops`, { errors }))).toMatchObject({ kind: "http", status: 409, body: "oops" });
   });
 
-  const withHeader = (code: number, name: string, value: string) => safeFetch(`${at}/status/${code}?headers=${encodeURIComponent(new URLSearchParams({ [name]: value }).toString())}`);
+  const withHeader = (code: number, name: string, value: string) => safeFetch(`${at}/status/${code}?headers=${encodeURIComponent(new URLSearchParams({ [name]: value }).toString())}`, { retry: false });
 
   test("says when to try again", async () => {
     expect(errorOf(await withHeader(429, "Retry-After", "120"))).toMatchObject({ retryAfter: 120_000 });
@@ -112,7 +112,7 @@ describe("a status that isn't a success", () => {
     if (inAMinute.kind !== "http" || inAMinute.status !== 413) throw new Error(inAMinute.message);
     expect(inAMinute.retryAfter).toBeWithin(50_000, 60_001);
     for (const nonsense of ["-1", "1.5", "soon"]) expect(errorOf(await withHeader(429, "Retry-After", nonsense))).toHaveProperty("retryAfter", undefined);
-    expect(errorOf(await safeFetch(`${at}/status/429`))).toHaveProperty("retryAfter", undefined);
+    expect(errorOf(await safeFetch(`${at}/status/429`, { retry: false }))).toHaveProperty("retryAfter", undefined);
     expect(errorOf(await withHeader(500, "Retry-After", "1"))).not.toHaveProperty("retryAfter");
   });
 
@@ -128,14 +128,14 @@ describe("no usable answer", () => {
     const closed = Bun.serve({ port: 0, fetch: () => new Response() });
     const url = closed.url.href;
     await closed.stop(true);
-    const error = errorOf(await safeFetch(url));
+    const error = errorOf(await safeFetch(url, { retry: false }));
     expect(error).toMatchObject({ kind: "network", offline: false, attempts: 1 });
     if (error.kind === "network") expect(error.cause).toBeInstanceOf(Error);
   });
 
   test("is a network failure when it breaks off", async () => {
     const raw = startRaw("HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\n{");
-    expect(errorOf(await safeFetch(raw)).kind).toBe("network");
+    expect(errorOf(await safeFetch(raw, { retry: false })).kind).toBe("network");
     // The status says more than what is missing of its body
     const refused = startRaw("HTTP/1.1 500 Oops\r\nContent-Length: 100\r\nConnection: close\r\n\r\n{");
     expect(errorOf(await safeFetch(refused))).toMatchObject({ kind: "http", status: 500, body: "" });
@@ -161,9 +161,9 @@ describe("no usable answer", () => {
 
 describe("a request that ends early", () => {
   test("ran out of time", async () => {
-    expect(errorOf(await safeFetch(`${at}/slow`, { timeout: "20ms" }))).toMatchObject({ kind: "timeout", limit: "attempt" });
-    expect(errorOf(await safeFetch(`${at}/slow-body`, { timeout: "50ms" }))).toMatchObject({ kind: "timeout", limit: "attempt" });
-    expect(errorOf(await safeFetch(`${at}/slow-body/500`, { timeout: "50ms" }))).toMatchObject({ kind: "timeout" });
+    expect(errorOf(await safeFetch(`${at}/slow`, { timeout: "20ms", retry: false }))).toMatchObject({ kind: "timeout", limit: "attempt" });
+    expect(errorOf(await safeFetch(`${at}/slow-body`, { timeout: "50ms", retry: false }))).toMatchObject({ kind: "timeout", limit: "attempt" });
+    expect(errorOf(await safeFetch(`${at}/slow-body/500`, { timeout: "50ms", retry: false }))).toMatchObject({ kind: "timeout" });
     expect(errorOf(await safeFetch(`${at}/slow`, { signal: AbortSignal.timeout(20) }))).toMatchObject({ kind: "timeout", limit: "signal" });
   });
 
@@ -188,7 +188,7 @@ describe("a request that ends early", () => {
   test("was ended by whichever came first", async () => {
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 60);
-    expect(errorOf(await safeFetch(`${at}/slow`, { signal: controller.signal, timeout: "10ms" })).kind).toBe("timeout");
+    expect(errorOf(await safeFetch(`${at}/slow`, { signal: controller.signal, timeout: "10ms", retry: false })).kind).toBe("timeout");
   });
 });
 
@@ -210,6 +210,18 @@ describe("a request that can't be sent", () => {
     ["https://a.b", { timeout: "soon" }, "invalid-timeout"],
     ["https://a.b", { timeout: "-1s" }, "invalid-timeout"],
     ["https://a.b", { timeout: "36000m" }, "invalid-timeout"],
+    ["https://a.b", { totalTimeout: "1h" }, "invalid-timeout"],
+    ["https://a.b", { retry: 1.5 }, "invalid-option"],
+    ["https://a.b", { retry: -1 }, "invalid-option"],
+    ["http://a.b", {}, "insecure-url"],
+    ["http://localhost.a.b", {}, "insecure-url"],
+    ["https://a.b/:id", {}, "invalid-param"],
+    ["https://a.b/:id", { params: { id: "" } }, "invalid-param"],
+    ["https://a.b/:id", { params: { id: Number.NaN } }, "invalid-param"],
+    ["https://a.b/:id", { params: { id: 1, other: 2 } }, "invalid-param"],
+    ["https://a.b/:toString", {}, "invalid-param"],
+    ["https://a.b/x/:id/y", { params: { id: ".." } }, "path-traversal"],
+    ["https://a.b/?a=1", { search: { a: 2 } }, "duplicate-search"],
     ["https://a.b", { method: "GET", body: "a" }, "invalid-option"],
     ["https://a.b", { method: "POST", json: 1, body: "a" }, "invalid-option"],
   ])("%s %o", async (url, options, reason) => {

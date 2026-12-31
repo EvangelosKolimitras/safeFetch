@@ -77,3 +77,6 @@ export interface Methods {
   /** RFC 3253, Section 3.5 */
   readonly "VERSION-CONTROL": { readonly safe: false; readonly idempotent: true };
 }
+
+/** The methods that may do something twice when they are sent twice. */
+export const NOT_IDEMPOTENT: readonly (keyof Methods)[] = ["LOCK","PATCH","POST"];

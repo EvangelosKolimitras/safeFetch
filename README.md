@@ -2,7 +2,7 @@
 
 `fetch()` where every way a request can fail is a typed value you have to handle.
 
-> **Not published yet.** What works today: `safeFetch()`, `match()` and the built-in checks. A client, retries, a lint plugin, caching, streaming and an OpenAPI generator are planned.
+> **Not published yet.** What works today: `safeFetch()`, `createClient()`, `match()`, retries, the built-in checks and `mockFetch()`. A lint plugin, caching, token refresh, streaming and an OpenAPI generator are planned.
 
 ```ts
 import { safeFetch } from "safefetch";
@@ -34,13 +34,39 @@ return user.data.name;
 - **Nothing is claimed.** `data` has the type its schema proves, and is `unknown` without one.
 - **Only what can happen is in the type.** There is no `aborted` without a `signal`, and no `invalid-data` without a schema.
 
+## A client
+
+```ts
+import { createClient, idempotencyKey } from "safefetch";
+
+const api = createClient({
+  baseUrl: "https://api.example.com/v1",
+  errors: { 422: Invalid },
+  onError: (error) => console.error(error.message),
+});
+
+const user = await api.get("/users/:id", { params: { id: 1 }, schema: User });
+const found = await api.get("/users", { search: { name: "Ada", tag: ["a", "b"] } });
+const paid = await api.post("/payments", {
+  json: { amount: 5 },
+  retry: 3,
+  idempotencyKey: idempotencyKey("order-17"),
+});
+```
+
+There are `get`, `head`, `post`, `put`, `patch`, `delete`, `query` and `options`, and `request` for any other registered method.
+
+**Retries.** A request is sent again up to 2 times when there is no answer, or a 408, 429, 502, 503 or 504. It waits as long as `Retry-After` says, up to 30 seconds. `POST` and `PATCH` could do their work twice, so they need `retry` and an `idempotencyKey`. `timeout` is for each try, and `totalTimeout` for all of them.
+
+**Safe by default.** Parameters are encoded, and can't lead to another path. A client only sends requests to its `baseUrl` and the `origins` you list, and its own `headers` only to its `baseUrl`. `http://` needs `insecure: true`, except on this machine or the page's own origin. safeFetch looks at names, not at where DNS leads, so on a server that fetches URLs from strangers it isn't enough protection on its own.
+
 ## What can go wrong
 
 | `kind` | When |
 |---|---|
 | `invalid-request` | It can't be sent as written: `reason` says why |
 | `network` | No answer: no connection, a bad certificate, CORS, an ad blocker |
-| `timeout` | It took longer than `timeout`, which is `"30s"` unless you set it |
+| `timeout` | It took longer than `timeout`, which is `"30s"` unless you set it, or than `totalTimeout` |
 | `aborted` | Your `signal` was aborted |
 | `http` | The server answered with a status that isn't a success |
 | `parse` | The answer isn't JSON |
@@ -60,6 +86,21 @@ const tags = await safeFetch("/api/tags", { schema: isTags });
 ```
 
 A predicate you write can claim more than it checks. The built-in checks can't.
+
+## Testing
+
+```ts
+import { mockFetch } from "safefetch/testing";
+
+const mock = mockFetch();
+const api = createClient({ baseUrl: "/api", fetch: mock });
+
+mock.on("GET /users/:id").reply(200, { id: 1, name: "Ada" });
+mock.on("POST /users").reply(422, { fields: ["name"] });
+mock.on("GET /reports").fail("timeout");
+```
+
+A failed try doesn't wait here, and a request nobody set up fails the test.
 
 ## Working on it
 

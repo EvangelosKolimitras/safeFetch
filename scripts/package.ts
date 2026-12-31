@@ -30,7 +30,8 @@ await cp(`${app}/package`, `${app}/node_modules/safefetch`, { recursive: true })
 
 await Bun.write(`${app}/package.json`, JSON.stringify({ name: "app", type: "module" }));
 await Bun.write(`${app}/app.ts`, `
-import { safeFetch, type Result } from "safefetch";
+import { createClient, safeFetch, type Result } from "safefetch";
+import { mockFetch } from "safefetch/testing";
 import { number, object, string, type Infer } from "safefetch/check";
 
 const User = object({ id: number, name: string });
@@ -43,15 +44,24 @@ export async function main(url: string): Promise<string> {
   if (missing.ok) return "it should be missing";
   return missing.match({ 404: (e) => \`\${user.data.name}, \${e.name}\`, _: (e) => e.message });
 }
+/** A client, a mock and a retry, from the package. */
+export async function mocked(): Promise<string> {
+  const mock = mockFetch();
+  const api = createClient({ baseUrl: "/api", fetch: mock });
+  mock.on("GET /users/:id").fail("timeout").reply(200, { id: 1, name: "Grace" });
+  const user = await api.get("/users/:id", { params: { id: 1 }, schema: User });
+  return user.ok ? \`\${user.data.name} \${mock.calls.length}\` : user.error.message;
+}
+
 /** Every way a request can end, by kind: Node's \`fetch()\` and Bun's don't fail alike. */
 export async function kinds(url: string): Promise<string> {
   const ends = await Promise.all([
-    safeFetch(url + "slow", { timeout: "50ms" }),
+    safeFetch(url + "slow", { timeout: "50ms", retry: 1 }),
     safeFetch(url + "slow", { signal: AbortSignal.timeout(50) }),
     safeFetch(url + "slow", { signal: AbortSignal.abort("no") }),
-    safeFetch(url + "half", { timeout: "50ms" }),
+    safeFetch(url + "half", { totalTimeout: "50ms" }),
     safeFetch(url + "text"),
-    safeFetch("http://127.0.0.1:1/"),
+    safeFetch("http://127.0.0.1:1/", { retry: false }),
     safeFetch("/relative"),
     safeFetch(url, { method: "QUERY", json: { a: 1 }, schema: User }),
   ]);
@@ -62,7 +72,7 @@ export const wrong = () => safeFetch("/x", { json: {} });
 `);
 await Bun.write(`${app}/run.mjs`, `
 import { createServer } from "node:http";
-import { kinds, main } from "./app.js";
+import { kinds, main, mocked } from "./app.js";
 const server = createServer((request, response) => {
   if (request.url === "/slow") return;
   if (request.url === "/half") return void response.write("[1,");
@@ -72,10 +82,10 @@ const server = createServer((request, response) => {
 });
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
 const url = \`http://127.0.0.1:\${server.address().port}/\`;
-const said = \`\${await main(url)}: \${await kinds(url)}\`;
+const said = \`\${await main(url)}: \${await kinds(url)}, \${await mocked()}\`;
 server.close();
 server.closeAllConnections();
-if (said !== "Ada, Not Found: timeout timeout aborted timeout parse network invalid-request ok") throw new Error(said);
+if (said !== "Ada, Not Found: timeout timeout aborted timeout parse network invalid-request ok, Grace 2") throw new Error(said);
 `);
 
 const shared = { target: "ES2023", module: "NodeNext", types: [], lib: ["ES2023", "DOM", "DOM.Iterable"], skipLibCheck: false };

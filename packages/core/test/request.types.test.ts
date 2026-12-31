@@ -267,7 +267,7 @@ test("json holds only what JSON keeps", () => {
 
 test("headers are ones a client can send", () => {
   typeOnly(() => {
-    void safeFetch("/x", { headers: { Accept: "a", "content-type": "b", "X-Trace": "1", "If-None-Match": '"a"', "Idempotency-Key": "k" } });
+    void safeFetch("/x", { headers: { Accept: "text/csv", "content-type": "application/json", "X-Trace": "1", "If-None-Match": '"a"', "Idempotency-Key": "k" } });
     void safeFetch("/x", { headers: { Authorization: "" as string } });
     // @ts-expect-error misspelled
     void safeFetch("/x", { headers: { "If-Non-Match": "a" } });

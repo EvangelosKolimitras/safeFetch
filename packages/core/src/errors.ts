@@ -1,6 +1,8 @@
 import type { Challenge } from "./challenge.ts";
 import type { FailureClass, FailureStatus, StatusClass, StatusName } from "./status.ts";
 import type { HttpMethod } from "./method.ts";
+import type { HeaderName } from "./tables/headers.ts";
+import type { Wrong } from "./wrong.ts";
 
 /** What was sent, safe to log: the values in the URL's query are taken out. */
 export interface SentRequest {
@@ -23,13 +25,23 @@ export type InvalidReason =
   | "invalid-url"
   /** A user name or password in the URL, which ends up in logs. */
   | "credentials-in-url"
+  /** `http://` to somewhere other than this machine or the page's own origin, without `insecure: true`. */
+  | "insecure-url"
+  /** A client was given a URL outside its `baseUrl` and `origins`: a server could be made to ask its own network for things. */
+  | "origin-not-allowed"
+  /** A parameter of the path is missing, empty, or not in the path. */
+  | "invalid-param"
+  /** A `.` or `..` that would lead to another path than the one you wrote. */
+  | "path-traversal"
+  /** The URL has a `?` already, next to `search`: both could set the same key. */
+  | "duplicate-search"
   /** A line break in a header's value: whoever wrote it could add headers of their own. */
   | "header-injection"
   /** A header name or value HTTP doesn't allow. */
   | "invalid-header"
   /** `json` can't be written as JSON: a circular object, a `BigInt`. */
   | "unserializable-json"
-  /** `timeout` isn't a duration such as `"30s"`, or is longer than a timer can be. */
+  /** `timeout` or `totalTimeout` isn't a duration such as `"30s"`, or is longer than a timer can be. */
   | "invalid-timeout"
   /** `fetch()` refuses another option, or a pair of them. */
   | "invalid-option";
@@ -58,8 +70,8 @@ export interface NetworkFailure extends FailureInfo {
 /** The time ran out. */
 export interface TimeoutFailure extends FailureInfo {
   readonly kind: "timeout";
-  /** Which limit it was: the `timeout` option, or a `signal` from `AbortSignal.timeout()`. */
-  readonly limit: "attempt" | "signal";
+  /** Which limit it was: `timeout`, `totalTimeout`, or a `signal` from `AbortSignal.timeout()`. */
+  readonly limit: "attempt" | "total" | "signal";
 }
 
 /** Your `signal` was aborted. */
@@ -140,4 +152,10 @@ export interface ChallengeInfo {
 }
 
 /** Headers to read, not to change. */
-export type ReadonlyHeaders = Pick<Headers, "get" | "has" | "forEach" | "entries" | "keys" | "values">;
+export interface ReadonlyHeaders extends Pick<Headers, "has" | "forEach" | "entries" | "keys" | "values"> {
+  /**
+   * A header's value; `null` when it isn't there, or when another origin
+   * doesn't expose it.
+   */
+  get<const Name extends string>(name: (Name & (Lowercase<Name> extends "set-cookie" ? Wrong<"browsers hide Set-Cookie: on a server, use as: \"response\" and headers.getSetCookie()"> : unknown)) | HeaderName): string | null;
+}

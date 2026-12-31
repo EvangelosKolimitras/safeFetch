@@ -9,7 +9,8 @@
   "sideEffects": false,
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./check": { "types": "./dist/check.d.ts", "default": "./dist/check.js" }
+    "./check": { "types": "./dist/check.d.ts", "default": "./dist/check.js" },
+    "./testing": { "types": "./dist/testing.d.ts", "default": "./dist/testing.js" }
   },
   "files": ["dist"],
   "engines": { "node": ">=22" }

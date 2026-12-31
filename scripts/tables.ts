@@ -82,6 +82,9 @@ function methods(rows: readonly Readonly<Record<string, string>>[]): string {
 export interface Methods {
 ${sent.map((row) => `  /** ${reference(row)} */\n  readonly ${json(at(row, "Method Name"))}: { readonly safe: ${flag(row, "Safe")}; readonly idempotent: ${flag(row, "Idempotent")} };`).join("\n")}
 }
+
+/** The methods that may do something twice when they are sent twice. */
+export const NOT_IDEMPOTENT: readonly (keyof Methods)[] = ${json(sent.filter((row) => !flag(row, "Idempotent")).map((row) => at(row, "Method Name")))};
 `;
 }
 

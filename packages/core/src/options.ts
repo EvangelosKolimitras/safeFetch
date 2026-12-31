@@ -1,11 +1,15 @@
 import type { Duration } from "./duration.ts";
 import type { HeadersOf } from "./headers.ts";
+import type { Fetcher } from "./hooks.ts";
 import type { JsonOf } from "./json.ts";
-import type { BodylessMethod, HttpMethod } from "./method.ts";
+import type { BodylessMethod, HttpMethod, IdempotentMethod } from "./method.ts";
+import type { CheckedParams, ParamsOf, UrlFault } from "./path.ts";
 import type { Result } from "./result.ts";
+import type { IdempotencyKey } from "./retry.ts";
 import type { Schema, SchemaData } from "./schema.ts";
 import type { FailureStatus } from "./status.ts";
 import type { RequestHeader } from "./tables/headers.ts";
+import type { ParamValue, SearchValue } from "./url.ts";
 import type { Wrong } from "./wrong.ts";
 
 /** How to read an answer that isn't JSON. */
@@ -24,11 +28,31 @@ export interface SendOptions extends Pick<RequestInit, "cache" | "credentials" |
   readonly body?: BodyInit;
   /** Read the answer as something other than JSON; `"none"` when you don't need it. */
   readonly as?: ReadAs;
+  /** What each `:name` in the path is. It is encoded, so it can't become another path. */
+  readonly params?: Readonly<Record<string, ParamValue>>;
+  /** What comes after the `?`. A list repeats its key, and `undefined` leaves one out. */
+  readonly search?: Readonly<Record<string, SearchValue>>;
   readonly headers?: { readonly [Name in RequestHeader]?: string } | Readonly<Record<string, string>>;
   /** Aborts the request. For a time limit use `timeout`. */
   readonly signal?: AbortSignal | null | undefined;
-  /** The longest to wait for the answer and all of its body: `"30s"` when left out, `false` for no limit. */
+  /** The longest one try may take, body and all: `"30s"` when left out, `false` for no limit. */
   readonly timeout?: Duration | false;
+  /** The longest all tries and the time between them may take. No limit when left out. */
+  readonly totalTimeout?: Duration | false;
+  /**
+   * How many times to send the request again when no answer comes, or a 408,
+   * 429, 502, 503 or 504. 2 when left out, and never for a method that could
+   * do its work twice: `POST` and `PATCH` need an `idempotencyKey` for it.
+   */
+  readonly retry?: number | false;
+  /** Sent as `Idempotency-Key`, so a server that gets the request twice does it once. From `idempotencyKey()`. */
+  readonly idempotencyKey?: IdempotencyKey;
+  /** Let `http://` go to other machines, where anyone on the way can read and change it. */
+  readonly insecure?: boolean;
+  /** `"server"` lets you send what browsers drop, such as `Cookie`. */
+  readonly runtime?: "browser" | "server";
+  /** What sends the request: `fetch()` when left out. For a framework's own, or a test's `mockFetch()`. */
+  readonly fetch?: Fetcher;
   readonly mode?: "cors" | "same-origin";
   readonly redirect?: "follow" | "error";
 }
@@ -70,9 +94,12 @@ type MethodOf<O> = O extends { readonly method?: infer M } ? Exclude<M, undefine
 type MayBe<O, M> = [Extract<MethodOf<O>, M>] extends [never] ? false : true;
 type Is<O, M> = [MethodOf<O>] extends [M] ? true : false;
 
+/** Whether errors have a declared shape. The answer to HEAD has no body to have one. */
+type Declares<O> = Is<O, "HEAD"> extends true ? "no" : Presence<O, "errors">;
+
 /** The statuses whose answer has a declared shape, and that shape's type. */
 export type ErrorsOf<O> =
-  Presence<O, "errors"> extends "yes"
+  Declares<O> extends "yes"
     ? O extends { readonly errors: infer E } ? { readonly [K in keyof E as {} extends Pick<E, K> ? never : K extends `${infer N extends number}` ? N : K]: SchemaData<E[K]> } : {}
     : {};
 
@@ -92,8 +119,9 @@ export type KindsOf<O> =
   | "invalid-request" | "network" | "http"
   | (Presence<O, "signal"> extends "no" ? never : "aborted" | "timeout")
   | (O extends { readonly timeout: false } ? never : "timeout")
+  | (O extends { readonly totalTimeout: false } ? never : Presence<O, "totalTimeout"> extends "no" ? never : "timeout")
   | (ReadsJson<O> extends true ? "parse" : never)
-  | (Presence<O, "errors"> extends "no" ? never : "parse" | "invalid-data")
+  | (Declares<O> extends "no" ? never : "parse" | "invalid-data")
   | (Presence<O, "schema"> extends "no" ? never : "invalid-data");
 
 /** What a request with these options gives. */
@@ -101,7 +129,8 @@ export type ResultOf<O> = Result<DataOf<O>, ErrorsOf<O>, KindsOf<O>>;
 
 // What the options may not say
 
-type MethodFault<O> =
+/** What is wrong with the method, given the other options. */
+export type MethodFault<O> =
   // Any method at all: what goes with it is checked at json and body
   [HttpMethod] extends [MethodOf<O>] ? never
   : MayBe<O, "HEAD"> extends true
@@ -113,30 +142,54 @@ type BodyFault<O, Other extends "json" | "body"> =
   MayBe<O, BodylessMethod> extends true ? Wrong<"GET and HEAD have no body: set another method">
   : Presence<O, Other> extends "no" ? never : Wrong<"send json or body, not both">;
 type TimeoutFault<T> = T extends `-${string}` | "0ms" | "0s" | "0m" ? Wrong<"a time limit is longer than zero"> : never;
+type RetryFault<O, Retry> =
+  [Retry] extends [false | 0] ? never
+  : `${Retry & number}` extends `-${string}` | `${string}.${string}` ? Wrong<"retry is how many times to send the request again">
+  : [Exclude<MethodOf<O>, IdempotentMethod>] extends [never] ? O extends { readonly body: ReadableStream } ? Wrong<"a stream can't be sent again: it is gone"> : never
+  : Presence<O, "idempotencyKey"> extends "yes" ? O extends { readonly body: ReadableStream } ? Wrong<"a stream can't be sent again: it is gone"> : never
+  : Wrong<"sent twice, this could do its work twice: add an idempotencyKey">;
+type CustomOf<O> = O extends { readonly customHeaders: readonly (infer Name extends string)[] } ? Name : never;
+type RuntimeOf<O> = O extends { readonly runtime: infer R } ? R : "browser";
 
 type Or<Fault, Fine> = [Fault] extends [never] ? Fine : Fault;
 
 /**
+ * Whether these aren't the options but all TypeScript has left when one of
+ * them has the wrong type. It says so at that option: a message at another
+ * one, about options nobody wrote, would only hide it.
+ */
+export type IsFallback<O> = "integrity" extends keyof O ? ([Omit<GivenOptions, "method">] extends [O] ? true : false) : false;
+
+/**
  * The options as given, with a message in place of each one that is wrong or
- * doesn't go with the others.
+ * doesn't go with the others. `Full` has a client's own options in it too.
  *
  * `schema` and the shapes in `errors` stay `unknown` here, and what is wrong
  * with them is said at `as` or `method`: a type that depends on `O` would keep
  * TypeScript from inferring `(value) => typeof value === "string"`.
  */
-export type Checked<O> = {
+export type Checked<O, Path extends string = string, Full = O> = IsFallback<O> extends true ? O : {
   readonly [K in keyof O]:
     K extends "schema" ? unknown
     : K extends "errors" ? { readonly [S in keyof O[K]]: S extends FailureStatus | `${FailureStatus}` ? unknown : Wrong<"no request fails with this status"> }
-    : K extends "method" ? Or<MethodFault<O>, O[K]>
-    : K extends "as" ? Presence<O, "schema"> extends "no" ? O[K] : Wrong<"a schema is for JSON: leave out schema or as">
-    : K extends "json" ? Or<BodyFault<O, "body">, JsonOf<O[K]>>
-    : K extends "body" ? Or<BodyFault<O, "json">, O[K]>
-    : K extends "headers" ? HeadersOf<O[K]>
-    : K extends "timeout" ? Or<TimeoutFault<O[K]>, O[K]>
+    : K extends "params" ? CheckedParams<Path, O[K]>
+    : K extends "method" ? Or<MethodFault<Full>, O[K]>
+    : K extends "as" ? Presence<Full, "schema"> extends "no" ? O[K] : Wrong<"a schema is for JSON: leave out schema or as">
+    : K extends "json" ? Or<BodyFault<Full, "body">, JsonOf<O[K]>>
+    : K extends "body" ? Or<BodyFault<Full, "json">, O[K]>
+    : K extends "headers" ? HeadersOf<O[K], CustomOf<Full>, RuntimeOf<Full>>
+    : K extends "timeout" | "totalTimeout" ? Or<TimeoutFault<O[K]>, O[K]>
+    : K extends "retry" ? Or<RetryFault<Full, O[K]>, O[K]>
     : K extends keyof RequestOptions ? O[K]
     : Wrong<"there is no such option">;
 };
+
+/** The URL as given, or what is wrong with it. */
+export type CheckedUrl<Url extends string, O> =
+  Or<UrlFault<Url, O extends { readonly insecure: infer I } ? I : false, Presence<O, "search"> extends "no" ? false : true>, Url>;
+
+/** A URL without options: it can't have parameters. */
+export type BareUrl<Url extends string, O> = ParamsOf<Url> extends { readonly params: unknown } ? Wrong<"this path has parameters: add params"> : CheckedUrl<Url, O>;
 
 /** A `Response` nobody has read yet. Its `json()` is `unknown`, not `any`. */
 export interface UnreadResponse extends Response {

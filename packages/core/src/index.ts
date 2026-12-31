@@ -4,8 +4,15 @@
  *
  * @module
  */
+export { createClient } from "./client.ts";
+export type { CheckedClient, Client, ClientOptions, GivenClient, Merged, Send } from "./client.ts";
 export { safeFetch } from "./fetch.ts";
-export type { AnswerOptions, Checked, DataOf, ErrorSchemas, ErrorsOf, GivenOptions, KindsOf, ReadAs, RequestOptions, ResultOf, SendOptions, UnreadResponse } from "./options.ts";
+export { idempotencyKey, type IdempotencyKey } from "./retry.ts";
+export type { AttemptInfo, Fetcher, Hooks, Mock, MockControl } from "./hooks.ts";
+export type { ParamNames, ParamsOf } from "./path.ts";
+export type { ServerHeader } from "./headers.ts";
+export type { ParamValue, SearchValue } from "./url.ts";
+export type { AnswerOptions, Checked, CheckedUrl, DataOf, ErrorSchemas, ErrorsOf, GivenOptions, KindsOf, ReadAs, RequestOptions, ResultOf, SendOptions, UnreadResponse } from "./options.ts";
 export type { ErrorData, Failure, FailureKind, Handlers, RequestError, Result, Success } from "./result.ts";
 export type {
   AbortedFailure, AllowInfo, ChallengeInfo, FailureInfo, HttpFailure, InvalidData, InvalidReason, InvalidRequest, Issue, NetworkFailure, OtherHttpFailure,

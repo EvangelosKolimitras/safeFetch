@@ -6,7 +6,11 @@ const HERE = new URL("./suggestions-sample.ts", import.meta.url).href;
 /** Each `/*name*\/` is where the cursor is. */
 const SAMPLE = `
 import { object, string } from "../src/check.ts";
-import { safeFetch } from "../src/index.ts";
+import { createClient, safeFetch } from "../src/index.ts";
+import { mockFetch } from "../src/testing.ts";
+const api = createClient({ baseUrl: "/api", /*client*/ });
+const known = createClient({ baseUrl: "/api", errors: { 422: object({ text: string }) } });
+mockFetch().on("GET /x")./*mock*/;
 const Body = object({ text: string });
 export async function sample() {
   const result = await safeFetch("/x", { schema: Body, errors: { 422: Body } });
@@ -18,6 +22,14 @@ export async function sample() {
   safeFetch("/x", { as: "/*as*/" });
   safeFetch("/x", { headers: { /*headers*/ } });
   safeFetch("/x", { errors: { /*errors*/ } });
+  api./*methods*/;
+  api.get("/users/:id/:post", { /*clientOptions*/ });
+  api.get("/users/:id/:post", { params: { /*params*/ } });
+  api.get("/x", { as: "/*clientAs*/" });
+  api.get("/x", { headers: { /*clientHeaders*/ } });
+  api.request("/x", { method: "/*requestMethod*/" });
+  const made = await known.post("/x", { json: 1 });
+  if (!made.ok) made.match({ 422: (e) => e.data./*clientData*/, _: () => 1 });
 }
 `;
 
@@ -88,4 +100,13 @@ test("an editor suggests what can be written", async () => {
   expect(at.get("headers")).toEqual(expect.arrayContaining(["Authorization", "Content-Type", "Idempotency-Key"]));
   expect(at.get("headers")).not.toContain("Cookie");
   expect(at.get("errors")).toEqual(expect.arrayContaining(["404", "422", "500"]));
+  expect(at.get("client")).toEqual(expect.arrayContaining(["origins", "errors", "headers", "onError", "retry", "customHeaders"]));
+  expect(at.get("mock")).toEqual(["reply", "fail"]);
+  expect(at.get("methods")).toEqual(expect.arrayContaining(["get", "post", "query", "request"]));
+  expect(at.get("clientOptions")).toEqual(expect.arrayContaining(["params", "search", "schema", "retry"]));
+  expect(at.get("params")).toEqual(["id", "post"]);
+  expect(at.get("clientAs")).toEqual(["blob", "none", "response", "text"]);
+  expect(at.get("clientHeaders")).toEqual(expect.arrayContaining(["Authorization"]));
+  expect(at.get("requestMethod")).toEqual(expect.arrayContaining(["PROPFIND"]));
+  expect(at.get("clientData")).toEqual(["text"]);
 }, 20_000);
