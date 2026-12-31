@@ -1,0 +1,6 @@
+{
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "plugins": ["typescript", "unicorn", "import"],
+  "ignorePatterns": ["dist", "spikes"],
+  "rules": { "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }], "unicorn/consistent-function-scoping": "off", "typescript/no-explicit-any": "error", "typescript/no-non-null-assertion": "error" }
+}

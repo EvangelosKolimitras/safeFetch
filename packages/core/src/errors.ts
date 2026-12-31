@@ -1,0 +1,143 @@
+import type { Challenge } from "./challenge.ts";
+import type { FailureClass, FailureStatus, StatusClass, StatusName } from "./status.ts";
+import type { HttpMethod } from "./method.ts";
+
+/** What was sent, safe to log: the values in the URL's query are taken out. */
+export interface SentRequest {
+  readonly method: HttpMethod;
+  readonly url: string;
+}
+
+/** What every failure has. */
+export interface FailureInfo {
+  /** What happened, for a log. Not for the people who use your app: write those yourself. */
+  readonly message: string;
+  readonly request: SentRequest;
+  /** How many times the request was sent; 0 when it couldn't be. */
+  readonly attempts: number;
+}
+
+/** Why a request can't be sent as written. */
+export type InvalidReason =
+  /** The URL isn't one, or not one `fetch()` can open. */
+  | "invalid-url"
+  /** A user name or password in the URL, which ends up in logs. */
+  | "credentials-in-url"
+  /** A line break in a header's value: whoever wrote it could add headers of their own. */
+  | "header-injection"
+  /** A header name or value HTTP doesn't allow. */
+  | "invalid-header"
+  /** `json` can't be written as JSON: a circular object, a `BigInt`. */
+  | "unserializable-json"
+  /** `timeout` isn't a duration such as `"30s"`, or is longer than a timer can be. */
+  | "invalid-timeout"
+  /** `fetch()` refuses another option, or a pair of them. */
+  | "invalid-option";
+
+/** The request can't be sent as written: nothing left your app. */
+export interface InvalidRequest extends FailureInfo {
+  readonly kind: "invalid-request";
+  readonly reason: InvalidReason;
+  /** What was thrown, if anything was and it holds no secret. */
+  readonly cause: unknown;
+}
+
+/**
+ * No answer, or one that broke off: no connection, an unknown host, a bad
+ * certificate, CORS, a content security policy, an ad blocker. Browsers
+ * don't say which, so safeFetch can't either.
+ */
+export interface NetworkFailure extends FailureInfo {
+  readonly kind: "network";
+  /** The browser says there is no connection at all. `false` doesn't mean that there is one. */
+  readonly offline: boolean;
+  /** What was thrown. */
+  readonly cause: unknown;
+}
+
+/** The time ran out. */
+export interface TimeoutFailure extends FailureInfo {
+  readonly kind: "timeout";
+  /** Which limit it was: the `timeout` option, or a `signal` from `AbortSignal.timeout()`. */
+  readonly limit: "attempt" | "signal";
+}
+
+/** Your `signal` was aborted. */
+export interface AbortedFailure extends FailureInfo {
+  readonly kind: "aborted";
+  /** What `abort(reason)` was called with; a `DOMException` when it was nothing. */
+  readonly reason: unknown;
+}
+
+/** The answer should be JSON and isn't: often a proxy's or a login's HTML page. */
+export interface ParseFailure extends FailureInfo {
+  readonly kind: "parse";
+  /** The answer's status code. */
+  readonly code: number;
+  readonly contentType: string | null;
+  /** The text that isn't JSON. */
+  readonly text: string;
+}
+
+/** One thing wrong with a value, and where in it: `["address", "city"]`. */
+export interface Issue {
+  readonly message: string;
+  /** The keys that lead to it, empty for the value itself. */
+  readonly path: readonly PropertyKey[];
+}
+
+/** The answer is JSON, and not what the schema says it is. */
+export interface InvalidData extends FailureInfo {
+  readonly kind: "invalid-data";
+  /** The answer's status code. */
+  readonly code: number;
+  /** What is wrong with it. */
+  readonly issues: readonly Issue[];
+  /** The JSON as it came. */
+  readonly value: unknown;
+}
+
+interface HttpInfo extends FailureInfo {
+  readonly kind: "http";
+  /** The answer's headers. Another origin has to expose most of them. */
+  readonly headers: ReadonlyHeaders;
+  /** The answer's text; empty if it broke off. */
+  readonly body: string;
+}
+
+/** The server answered with a status that isn't a success. */
+export interface HttpFailure<S extends FailureStatus = FailureStatus> extends HttpInfo {
+  readonly status: S;
+  /** The status as a plain number. */
+  readonly code: S;
+  readonly class: StatusClass<S>;
+  readonly name: StatusName<S>;
+}
+
+/** A status nobody is known to use. Its class still says whose fault it is. */
+export interface OtherHttpFailure<C extends FailureClass = FailureClass> extends HttpInfo {
+  readonly status: "other";
+  /** The status as a plain number. */
+  readonly code: number;
+  readonly class: C;
+  readonly name: undefined;
+}
+
+/** A 413, 429 or 503, which may say when to try again. */
+export interface RetryInfo {
+  /** Milliseconds to wait, from `Retry-After`. */
+  readonly retryAfter: number | undefined;
+}
+/** A 405, which says what is allowed. */
+export interface AllowInfo {
+  /** From `Allow`. */
+  readonly allow: readonly (HttpMethod | (string & {}))[] | undefined;
+}
+/** A 401, which says how to authenticate. */
+export interface ChallengeInfo {
+  /** From `WWW-Authenticate`: every way the server accepts. */
+  readonly challenges: readonly Challenge[] | undefined;
+}
+
+/** Headers to read, not to change. */
+export type ReadonlyHeaders = Pick<Headers, "get" | "has" | "forEach" | "entries" | "keys" | "values">;

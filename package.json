@@ -1,0 +1,23 @@
+{
+  "name": "safefetch-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "check": "bun scripts/check.ts",
+    "test": "bun test packages",
+    "test:types": "tsc -b tsconfig.json",
+    "lint": "oxlint packages scripts",
+    "build": "bun scripts/build.ts",
+    "check:tables": "bun scripts/tables.ts --check",
+    "check:size": "bun scripts/size.ts",
+    "check:type-speed": "bun scripts/type-speed.ts",
+    "check:package": "bun scripts/package.ts",
+    "tables": "bun scripts/tables.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "oxlint": "1.100.0",
+    "typescript": "7.1.2"
+  }
+}
