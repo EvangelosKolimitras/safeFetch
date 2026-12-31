@@ -11,3 +11,6 @@ export type SafeMethod = With<"safe">;
 export type IdempotentMethod = With<"idempotent">;
 /** The methods `fetch()` sends without a body. */
 export type BodylessMethod = "GET" | "HEAD";
+
+/** A method and the path as a client gets it, parameters and all: `"GET /users/:id"`. */
+export type Route = `${HttpMethod} ${"/" | "http://" | "https://"}${string}`;

@@ -1,5 +1,6 @@
 // Read by the rules as text: never run, never type-checked with the tests
 import { createClient, safeFetch as send } from "safefetch";
+import { endpoint, inputOf } from "safefetch/endpoint";
 
 /* export const commented = createClient({}); */
 export const api = createClient({ baseUrl: "https://api.example.com" }); // createClient
@@ -13,5 +14,7 @@ export const getName = (id: number) => api.get("/users/:id", { params: { id } })
 export async function saveUser(name: string): Promise<unknown> {
   return await api.post("/users", { json: { name, note: ") // not the end" } });
 }
+/** As `safefetch-openapi` writes it. */
+export const findUsers = /*#__PURE__*/ endpoint("GET /users", { input: /*#__PURE__*/ inputOf<{ readonly search: { readonly q: string } }>() });
 export const count = () => cache.size;
 export default hidden;

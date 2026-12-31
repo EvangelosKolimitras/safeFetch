@@ -20,7 +20,7 @@ interface ByKind {
 export type FailureKind = keyof ByKind | "http";
 
 /** What a server says with a status, by status: `{ 422: InvalidFields }`. */
-export type ErrorData = { readonly [S in FailureStatus]?: unknown };
+export type ErrorData = { readonly [S in FailureStatus | "4xx" | "5xx"]?: unknown };
 
 type Extras<S> = S extends 413 | 429 | 503 ? RetryInfo : S extends 405 ? AllowInfo : S extends 401 ? ChallengeInfo : unknown;
 
@@ -41,7 +41,11 @@ type ByClass = { readonly [C in ClassKey]: `other ${C}` | { [S in FailureStatus]
 type Without<All, Taken> = [Taken] extends [infer T] ? Exclude<All, T> : never;
 
 type Declared<Errors, S> = S extends keyof Errors & FailureStatus ? Table[S] & { /** What the server sent, checked. */ readonly data: Errors[S] } : never;
-type HttpOf<Errors, S> = [Without<S, keyof Errors>, S & keyof Errors] extends [infer Plain extends keyof Table, infer D] ? Table[Plain] | Declared<Errors, D> : never;
+type HttpOf<Errors, S> = [Without<S, keyof Errors>, S & keyof Errors] extends [infer Plain extends keyof Table, infer D] ? Undeclared<Errors, Plain> | Declared<Errors, D> : never;
+/** Those without a shape of their own may have their class's. */
+type Undeclared<Errors, S extends keyof Table> =
+  [keyof Errors & ClassKey] extends [never] ? Table[S]
+  : Table[Without<S, ByClass[keyof Errors & ClassKey]> & keyof Table] | { [C in keyof Errors & ClassKey]: Table[S & ByClass[C]] & { /** What the server sent, if it is what was declared for this class. */ readonly data: Errors[C] | undefined } }[keyof Errors & ClassKey];
 
 /**
  * Why a request failed, told apart by `kind`, then by `status` or `class`.

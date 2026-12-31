@@ -8,8 +8,9 @@ const BUDGETS: Readonly<Record<string, { readonly code: string; readonly limit: 
   "safeFetch and checks": { code: `export { safeFetch } from "./index.ts"; export { object, string, number, array } from "./check.ts";`, limit: 8600 },
   "createClient and bearer": { code: `export { bearer, createClient } from "./index.ts";`, limit: 11300 },
   "upload": { code: `export { upload } from "./upload.ts";`, limit: 9000 },
+  "createClient and an endpoint": { code: `export { createClient } from "./index.ts"; export { endpoint } from "./endpoint.ts";`, limit: 11300 },
   "one check": { code: `export { string } from "./check.ts";`, limit: 500 },
-  "nothing": { code: `import "./index.ts"; import "./check.ts"; import "./testing.ts"; import "./upload.ts";`, limit: 30 },
+  "nothing": { code: `import "./index.ts"; import "./check.ts"; import "./testing.ts"; import "./upload.ts"; import "./endpoint.ts";`, limit: 30 },
 };
 
 let failed = false;

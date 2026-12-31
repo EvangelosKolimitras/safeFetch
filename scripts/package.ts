@@ -1,7 +1,8 @@
 /**
  * What gets published, used the way an app does: pack it, install it into an
  * empty project, type-check that with and without the strictest flags, and run
- * it under Node and Bun. Then set up the lint rules there with
+ * it under Node and Bun, with endpoints that the packed generator wrote.
+ * Then set up the lint rules there with
  * `safefetch init`, and see that oxlint finds exactly the mistakes marked in
  * `packages/oxlint-plugin/test/project`.
  */
@@ -24,7 +25,7 @@ function run(what: string, command: readonly string[], cwd: string): string {
 run("builds", ["bun", "scripts/build.ts"], root);
 await rm(app, { recursive: true, force: true });
 await mkdir(`${app}/node_modules`, { recursive: true });
-for (const [folder, name] of [["core", "safefetch"], ["oxlint-plugin", "oxlint-plugin-safefetch"]] as const) {
+for (const [folder, name] of [["core", "safefetch"], ["oxlint-plugin", "oxlint-plugin-safefetch"], ["openapi", "safefetch-openapi"]] as const) {
   const to = `${app}/packed/${name}`;
   await mkdir(to, { recursive: true });
   run(`packs ${name}`, ["bun", "pm", "pack", "--destination", to], `${root}packages/${folder}`);
@@ -35,11 +36,18 @@ for (const [folder, name] of [["core", "safefetch"], ["oxlint-plugin", "oxlint-p
 }
 
 await Bun.write(`${app}/package.json`, JSON.stringify({ name: "app", type: "module" }));
+await symlink(await realpath(`${root}packages/openapi/node_modules/yaml`), `${app}/node_modules/yaml`);
+await cp(`${root}packages/openapi/test/files`, app, { recursive: true });
+await rm(`${app}/shop.gen.ts`);
+run("writes endpoints in Node", ["node", "node_modules/safefetch-openapi/dist/cli.js", "shop.yaml", "-o", "shop.ts", "--brand", "UserId"], app);
+if (await Bun.file(`${app}/shop.ts`).text() !== await Bun.file(`${root}packages/openapi/test/files/shop.gen.ts`).text()) throw new Error("The packed generator writes something else than its tests expect");
+
 await Bun.write(`${app}/app.ts`, `
 import { bearer, createClient, safeFetch, type Result } from "safefetch";
 import { mockFetch } from "safefetch/testing";
 import { upload } from "safefetch/upload";
 import { number, object, string, type Infer } from "safefetch/check";
+import { listUsers } from "./shop.js";
 
 const User = object({ id: number, name: string });
 type User = Infer<typeof User>;
@@ -83,6 +91,18 @@ export async function streams(url: string): Promise<string> {
   const file = await api.get("/lines", { as: "text", onDownload: ({ loaded, total }) => { last = \`\${loaded}/\${total}\`; } });
   return [...got, file.ok ? last : file.error.kind].join(" ");
 }
+/** An endpoint the generator wrote: what it sends, checks and says. */
+export async function described(): Promise<string> {
+  const mock = mockFetch();
+  const api = createClient({ baseUrl: "/v2", fetch: mock, retry: false });
+  mock.on(listUsers.route).reply(200, [{ id: "u1", name: "Ada", role: "admin" }]).reply(400, { title: "No" }).reply(200, [{ id: 1 }]);
+  const said: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const users = await listUsers(api, { search: { ids: [1, 2] } });
+    said.push(users.ok ? users.data.map((user) => user.name).join() : users.match({ "4xx": (e) => e.data?.title ?? "?", "invalid-data": (e) => String(e.issues.length), _: (e) => e.kind }));
+  }
+  return [...said, new URL(mock.calls[0]?.url ?? "").search].join(" ");
+}
 /** There is no XMLHttpRequest here, and that is said. */
 export async function uploads(url: string): Promise<string> {
   const sent = await upload(url, { body: "x", onUpload: () => {} });
@@ -108,7 +128,7 @@ export const wrong = () => safeFetch("/x", { json: {} });
 `);
 await Bun.write(`${app}/run.mjs`, `
 import { createServer } from "node:http";
-import { kinds, main, mocked, shared, streams, uploads } from "./app.js";
+import { described, kinds, main, mocked, shared, streams, uploads } from "./app.js";
 const counts = {};
 let connected = 0;
 const server = createServer((request, response) => {
@@ -143,10 +163,10 @@ const server = createServer((request, response) => {
 });
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
 const url = \`http://127.0.0.1:\${server.address().port}/\`;
-const said = \`\${await main(url)}: \${await kinds(url)}, \${await mocked()}, \${await shared(url)}, \${await streams(url)}, \${await uploads(url)}\`;
+const said = \`\${await main(url)}: \${await kinds(url)}, \${await mocked()}, \${await shared(url)}, \${await streams(url)}, \${await uploads(url)}, \${await described()}\`;
 server.close();
 server.closeAllConnections();
-if (said !== "Ada, Not Found: timeout timeout aborted timeout parse network invalid-request ok, Grace 2, /a!,1 /a,1 /b!,1 /b,1 /counts,1, tick1#1 tick11#2 5 network Ada Grace 45/45, invalid-request") throw new Error(said);
+if (said !== "Ada, Not Found: timeout timeout aborted timeout parse network invalid-request ok, Grace 2, /a!,1 /a,1 /b!,1 /b,1 /counts,1, tick1#1 tick11#2 5 network Ada Grace 45/45, invalid-request, Ada No 3 ?ids=1%2C2") throw new Error(said);
 `);
 
 const shared = { target: "ES2023", module: "NodeNext", types: [], lib: ["ES2023", "DOM", "DOM.Iterable"], skipLibCheck: false };

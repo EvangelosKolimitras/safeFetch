@@ -61,7 +61,8 @@ export type Merged<D, O, M> = Flat<
   & ("errors" extends keyof D | keyof O ? { readonly errors: Flat<{ readonly [K in Exclude<keyof ErrorsIn<D>, CodesOf<ErrorsIn<O>>>]: ErrorsIn<D>[K] } & ErrorsIn<O>> } : {})
 >;
 
-type Homes<D> = D extends { readonly baseUrl: infer B extends string } ? B | (D extends { readonly origins: readonly (infer Other extends string)[] } ? Other : never) : string;
+/** Where a client sends requests. */
+export type Homes<D> = D extends { readonly baseUrl: infer B extends string } ? B | (D extends { readonly origins: readonly (infer Other extends string)[] } ? Other : never) : string;
 /** The path as given, or what is wrong with it. What is wrong with the method is said here too: there is no option to say it at. */
 type CheckedPath<Path extends string, D, O, M, Given = GivenOptions> =
   IsFallback<O, Given> extends true ? Path

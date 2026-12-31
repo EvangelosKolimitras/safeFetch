@@ -2,7 +2,7 @@
 import { rm } from "node:fs/promises";
 
 const root = new URL("..", import.meta.url).pathname;
-const PACKAGES: Readonly<Record<string, readonly string[]>> = { "packages/core": ["packages/core", "packages/core/cli"], "packages/oxlint-plugin": ["packages/oxlint-plugin"] };
+const PACKAGES: Readonly<Record<string, readonly string[]>> = { "packages/core": ["packages/core", "packages/core/cli"], "packages/oxlint-plugin": ["packages/oxlint-plugin"], "packages/openapi": ["packages/openapi"] };
 
 const codes = await Promise.all(Object.entries(PACKAGES).map(async ([folder, projects]) => {
   await rm(`${root}${folder}/dist`, { recursive: true, force: true });

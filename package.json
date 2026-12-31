@@ -5,7 +5,7 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "check": "bun scripts/check.ts",
-    "test": "bun test packages/core packages/oxlint-plugin",
+    "test": "bun test packages/core packages/oxlint-plugin packages/openapi",
     "test:types": "tsc -b tsconfig.json",
     "lint": "oxlint packages scripts",
     "build": "bun scripts/build.ts",

@@ -24,7 +24,7 @@ export function exportOf(from: string, specifier: string, name: string, depth: n
     const local = /\bexport\s+default\s+([\w$]+)\s*(;|\n|$)/.exec(text)?.[1];
     if (local !== undefined) return localOf(file, local, depth);
     const made = /\bexport\s+default\s+([\w$.]+)\s*[(<]/.exec(text)?.[1];
-    return made !== undefined && isCreate(file, made) ? "client" : null;
+    return made === undefined ? null : madeBy(file, made);
   }
   if (new RegExp(`\\bexport\\s+(?:const|let|var|function|async\\s+function)\\s+${escaped(name)}(?![\\w$])`).test(text)) return localOf(file, name, depth);
   for (const [, names = "", , source] of text.matchAll(/\bexport\s*\{([^}]*)\}(\s*from\s*["']([^"']+)["'])?/g)) {
@@ -42,7 +42,7 @@ export function exportOf(from: string, specifier: string, name: string, depth: n
 
 /** What safeFetch's own export is. */
 export function packageExport(name: string): Origin | null {
-  return name === "safeFetch" || name === "upload" ? "request" : name === "createClient" ? "createClient" : null;
+  return name === "safeFetch" || name === "upload" ? "request" : name === "createClient" || name === "endpoint" ? name : null;
 }
 
 /** What a name is inside that file. */
@@ -56,7 +56,8 @@ function localOf(file: Text, name: string, depth: number): Origin | null {
   if (variable !== null) {
     const value = text.slice(variable.index + variable[0].length);
     const made = /^([\w$.]+)\s*[(<]/.exec(value)?.[1];
-    if (made !== undefined && isCreate(file, made)) return "client";
+    const origin = made === undefined ? null : madeBy(file, made);
+    if (origin !== null) return origin;
     const type = /^:\s*([\w$]+)/.exec(variable[1] ?? "")?.[1];
     if (type !== undefined && importsOf(file).some(({ names, source }) => isPackage(source) && names.some((one) => one.as === type && one.name === "Client"))) return "client";
     const arrow = /^(?:async\s*)?(?:<[^>]*>\s*)?(?:[\w$]+|\([^)]*\))\s*(?::[^={]*)?=>\s*(?:\{\s*return\b)?/.exec(value);
@@ -94,10 +95,12 @@ function afterCall(code: string, start: number): string | undefined {
   return undefined;
 }
 
-function isCreate(file: Text, callee: string): boolean {
+/** What a call of `createClient()` or `endpoint()` gives. */
+function madeBy(file: Text, callee: string): Origin | null {
   const [object = "", member] = callee.split(".");
-  return importsOf(file).some(({ names, source }) => isPackage(source) && names.some((one) =>
-    member === undefined ? one.as === object && one.name === "createClient" : one.as === object && one.name === "*" && member === "createClient"));
+  const isCallOf = (wanted: string): boolean => importsOf(file).some(({ names, source }) => isPackage(source) && names.some((one) =>
+    one.as === object && (member === undefined ? one.name === wanted : one.name === "*" && member === wanted)));
+  return isCallOf("createClient") ? "client" : isCallOf("endpoint") ? "request" : null;
 }
 
 interface Named {

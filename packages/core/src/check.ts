@@ -92,6 +92,8 @@ export const number: Check<number> = /*#__PURE__*/ basic("a number", Number.isFi
 export const boolean: Check<boolean> = /*#__PURE__*/ basic("a boolean", (value) => typeof value === "boolean");
 /** Anything at all: narrow it where you use it. */
 export const unknown: Check<unknown> = /*#__PURE__*/ basic("anything", () => true);
+/** Nothing: for a key that may not be there, as `optional(never)`. */
+export const never: Check<never> = /*#__PURE__*/ basic("nothing", () => false);
 
 /** Exactly one of these values. */
 export function literal<const T extends readonly [Literal, ...Literal[]]>(...values: T): Check<T[number]> {
@@ -120,11 +122,20 @@ export type ObjectOf<S extends Shape> =
     ? { readonly [K in keyof O]: O[K] }
     : never;
 
-/** An object with these keys. Keys it doesn't name are left alone, and aren't in the type. */
-export function object<const S extends Shape>(shape: S): Check<ObjectOf<S>> {
+/** An object with these keys, whose other keys all have the same kind of value. */
+export type OpenObject<S extends Shape, T> = ObjectOf<S> & { readonly [key: string]: T | ObjectOf<S>[keyof ObjectOf<S>] };
+
+/**
+ * An object with these keys. Keys it doesn't name are left alone, and aren't
+ * in the type, unless you say what they are: `object({ id: number }, string)`.
+ */
+export function object<const S extends Shape>(shape: S): Check<ObjectOf<S>>;
+export function object<const S extends Shape, T>(shape: S, others: Check<T>): Check<OpenObject<S, T>>;
+export function object(shape: Shape, others?: Check<unknown>): Check<unknown> {
   const checks = Object.entries(shape);
   return make("an object", (value, path, issues) => {
     if (!isObject(value)) return void issues.push({ message: `expected an object, got ${show(value)}`, path });
+    if (others !== undefined) for (const [key, one] of Object.entries(value)) if (!Object.hasOwn(shape, key)) others.run(one, [...path, key], issues);
     for (const [key, check] of checks) {
       const at = [...path, key];
       // Its own keys only: every object has a `toString`
@@ -177,6 +188,43 @@ export function union<const C extends readonly [Check<unknown>, Check<unknown>, 
     if (closest === undefined) issues.push({ message: `expected ${expects}, got ${show(value)}`, path });
     else issues.push(...closest);
   });
+}
+
+/** How deep a value may go: past this, a check that calls itself would run out of stack. */
+const DEEPEST = 500;
+
+/**
+ * A check that is only looked up when it is needed, for data that contains
+ * its own kind. TypeScript can't work out such a type, so say it.
+ *
+ * @example
+ * ```ts
+ * interface Folder { readonly name: string; readonly folders: readonly Folder[] }
+ * const Folder: Check<Folder> = object({ name: string, folders: array(lazy(() => Folder)) });
+ * ```
+ */
+export function lazy<T>(check: () => Check<T>): Check<T> {
+  return make("a nested value", (value, path, issues) => {
+    if (path.length > DEEPEST) issues.push({ message: `expected no more than ${DEEPEST} levels`, path });
+    else check().run(value, path, issues);
+  });
+}
+
+/**
+ * Whether a value fits a check: how text from a URL becomes an id with a
+ * {@link brand}, for example.
+ *
+ * @example
+ * ```ts
+ * const UserId = brand(string, "UserId");
+ * if (!is(UserId, text)) return notFound();
+ * await api.get("/users/:id", { params: { id: text } });
+ * ```
+ */
+export function is<T>(check: Check<T>, value: unknown): value is T {
+  const issues: Issue[] = [];
+  check.run(value, [], issues);
+  return issues.length === 0;
 }
 
 declare const BRAND: unique symbol;

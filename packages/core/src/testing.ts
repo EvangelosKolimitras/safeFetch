@@ -19,12 +19,11 @@
  * @module
  */
 import type { Mock, MockControl } from "./hooks.ts";
-import type { HttpMethod } from "./method.ts";
+import type { Route } from "./method.ts";
 import { responseOf } from "./response.ts";
 import type { HttpStatus } from "./status.ts";
 
-/** Which requests an answer is for: a method and the path as the client gets it, parameters and all. */
-export type Route = `${HttpMethod} ${"/" | "http://" | "https://"}${string}`;
+export type { Route };
 
 /** A request the mock got. */
 export interface MockCall {

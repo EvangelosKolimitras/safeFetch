@@ -132,7 +132,21 @@ const [status, method, auth, field] = await Promise.all([
   registry("http-authschemes/authschemes.csv", ["Authentication Scheme Name"]),
   registry("http-fields/field-names.csv", ["Field Name", "Status"]),
 ]);
-const files = { "status.ts": statuses(status), "methods.ts": methods(method), "auth-schemes.ts": authSchemes(auth), "headers.ts": headers(field) };
+/** What the OpenAPI generator has to know of these: it doesn't import safeFetch. */
+function forGenerator(): string {
+  const codes = [...statuses(status).matchAll(/^ {2}(\d+): /gm)].map(([, code]) => Number(code)).filter((code) => code >= 300 && code !== 444);
+  const forbidden = headers(field).split("ForbiddenHeader =")[1]?.split(";")[0] ?? "";
+  return `// Written by \`bun run tables\` from the tables of safeFetch. Don't edit.
+
+/** Every status a request can fail with. */
+export const FAILURE_STATUSES: ReadonlySet<number> = new Set(${json(codes)});
+
+/** Headers browsers drop from a request without a word. */
+export const FORBIDDEN_HEADERS: ReadonlySet<string> = new Set(${json([...forbidden.matchAll(/"([^"]+)"/g)].map(([, name = ""]) => name.toLowerCase()))});
+`;
+}
+
+const files = { "../../../openapi/src/tables.ts": forGenerator(), "status.ts": statuses(status), "methods.ts": methods(method), "auth-schemes.ts": authSchemes(auth), "headers.ts": headers(field) };
 
 const stale: string[] = [];
 for (const [name, text] of Object.entries(files)) {

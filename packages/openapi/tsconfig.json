@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "isolatedDeclarations": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "rewriteRelativeImportExtensions": true,
+    "lib": ["ES2024"],
+    "types": ["bun"],
+    // For Bun, which runs the tests on the sources
+    "paths": { "safefetch": ["../core/src/index.ts"], "safefetch/*": ["../core/src/*.ts"] },
+    "tsBuildInfoFile": "../../node_modules/.cache/openapi.tsbuildinfo"
+  },
+  "include": ["src"]
+}

@@ -1,5 +1,5 @@
 import { type RequestError } from "safefetch";
-import { api, loadUser } from "@/api";
+import { api, findUser, loadUser } from "@/api";
 
 declare function show(text: string): void;
 
@@ -22,6 +22,8 @@ export async function handled(ids: readonly number[]) {
   for await (const change of api.sse("/changes", { until: "done" })) {
     if (!change.ok) return change.error.message;
   }
+  const found = await findUser(api, { params: { id: 1 }, signal: AbortSignal.timeout(100) });
+  if (!found.ok) return found.match({ 404: () => findUser.route, _: (e) => e.message });
   return user.data.name;
 }
 

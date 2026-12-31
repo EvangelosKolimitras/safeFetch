@@ -2,7 +2,7 @@
 
 `fetch()` where every way a request can fail is a typed value you have to handle.
 
-> **Not published yet.** What works today: `safeFetch()`, `createClient()`, `match()`, retries, the built-in checks, `mockFetch()`, the lint rules, token refresh, shared requests, caching, streams, and progress for downloads and uploads. An OpenAPI generator is planned.
+> **Not published yet.** What works today: `safeFetch()`, `createClient()`, `match()`, retries, the built-in checks, `mockFetch()`, the lint rules, token refresh, shared requests, caching, streams, progress for downloads and uploads, and endpoints written from an OpenAPI document.
 
 ```ts
 import { safeFetch } from "safefetch";
@@ -53,6 +53,15 @@ const paid = await api.post("/payments", {
   idempotencyKey: idempotencyKey("order-17"),
 });
 ```
+
+Many APIs describe their errors once for all of them. `"4xx"` and `"5xx"` stand for every status you don't list:
+
+```ts
+const Problem = object({ title: string });
+const api = createClient({ baseUrl: "/api", errors: { 422: Invalid, "4xx": Problem, "5xx": Problem } });
+```
+
+Their `data` can be `undefined`: a proxy in between may answer with a page of its own, and then you still get the status.
 
 There are `get`, `head`, `post`, `put`, `patch`, `delete`, `query` and `options`, and `request` for any other registered method.
 
@@ -138,6 +147,46 @@ const same = await api.post("/photos", { body: file, fetch: withProgress(({ load
 
 An upload may take as long as it moves, and times out when it stands still for 30 seconds. If you or the client set a `timeout`, that is for all of it.
 
+## From an OpenAPI document
+
+If your API has an OpenAPI 3.0 or 3.1 document, you don't have to write any of this:
+
+```sh
+npx safefetch-openapi api.yaml -o src/api.gen.ts
+```
+
+This writes one function for each operation. Each knows what it takes, checks what comes back, and has the shapes of its errors:
+
+```ts
+import { createClient } from "safefetch";
+import { createUser, getUser } from "./api.gen.ts";
+
+const api = createClient({ baseUrl: "https://api.example.com/v1" });
+
+const user = await getUser(api, { params: { id: 1 } });
+const made = await createUser(api, { json: { name: "Ada" }, timeout: "5s" });
+if (!made.ok) return made.match({ 422: (e) => e.data.fields.join(", "), _: (e) => e.message });
+```
+
+- Everything is exported with a name, so `User` is both a type and a check. An app only ships the endpoints it uses.
+- **Nothing becomes `unknown` without a word.** When the document says something that can't be written as a type, nothing is written, and you see the line. To go on, change the document, or say so: `--unknown "#/components/schemas/Odd"` or `--skip getOdd`.
+- `--brand UserId` gives the values of that schema a type of their own. Other text can't take their place, unless `is(UserId, text)` says that it fits.
+- `--check` writes nothing, and fails when the file is out of date. Put it in your CI.
+- Rules about a value that a type can't hold, such as `maxLength` or `pattern`, are left to the server. An `enum` is checked: a value the document doesn't list is `invalid-data`.
+- Whole numbers above 2<sup>53</sup>, which `int64` allows, lose their last digits in `JSON.parse()`, before safeFetch sees them.
+
+You can write endpoints by hand too:
+
+```ts
+import { endpoint, inputOf } from "safefetch/endpoint";
+
+export const createUser = endpoint("POST /users", {
+  input: inputOf<{ readonly json: { readonly name: string } }>(),
+  schema: User,
+  errors: { 422: Invalid },
+});
+```
+
 ## What can go wrong
 
 | `kind` | When |
@@ -196,6 +245,18 @@ const tags = await safeFetch("/api/tags", { schema: isTags });
 
 A predicate you write can claim more than it checks. The built-in checks can't.
 
+For data that contains its own kind there is `lazy()`, and `is()` checks a value from somewhere else, such as an id from the page's URL:
+
+```ts
+import { array, brand, is, lazy, object, string, type Check } from "safefetch/check";
+
+interface Folder { readonly name: string; readonly folders: readonly Folder[] }
+const Folder: Check<Folder> = object({ name: string, folders: array(lazy(() => Folder)) });
+
+const FolderId = brand(string, "FolderId");
+if (is(FolderId, text)) open(text);
+```
+
 ## Testing
 
 ```ts
@@ -209,6 +270,8 @@ mock.on("POST /users").reply(422, { fields: ["name"] });
 mock.on("GET /reports").fail("timeout");
 ```
 
+An endpoint knows its route: `mock.on(getUser.route)`.
+
 Streams have answers of their own. After the last one the server says that there is no more, so the loop ends:
 
 ```ts
@@ -220,6 +283,6 @@ A failed try doesn't wait here, and a request nobody set up fails the test.
 
 ## Working on it
 
-`bun install`, then `bun run check` runs every gate. The tables in `packages/core/src/tables` come from IANA's registries: `bun run tables` writes them.
+`bun install`, then `bun run check` runs every gate. `RUNS=5000 bun test packages/openapi` compares more random schemas with the code written for them. The tables in `packages/core/src/tables` come from IANA's registries: `bun run tables` writes them.
 
 MIT

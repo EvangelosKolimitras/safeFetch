@@ -1,6 +1,6 @@
 import { safeFetch, type Client, type RequestError } from "safefetch";
 import { withProgress, upload } from "safefetch/upload";
-import { api, loadUser, User } from "@/api";
+import { api, findUser, loadUser, User } from "@/api";
 import { api as same } from "./api.ts";
 
 declare function show(text: string): void;
@@ -24,6 +24,8 @@ export async function mistakes(ids: readonly number[], client: Client) {
   }
   await upload("/photos", { body: new Blob(), onUpload: ({ loaded }) => show(String(loaded)) }); // ✗ safefetch/must-handle
   await api.post("/photos", { body: new Blob(), fetch: withProgress(() => {}) }); // ✗ safefetch/must-handle
+  const found = await findUser(api, { params: { id: 1 } }); // ✗ safefetch/must-handle
+  if (found.ok) show(found.data.name);
   loadUser(2); // ✗ safefetch/must-handle typescript/no-floating-promises
 }
 

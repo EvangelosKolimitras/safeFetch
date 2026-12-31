@@ -1,0 +1,128 @@
+openapi: 3.1.0
+info: { title: Shop, version: "2.0" }
+servers:
+  - url: https://{region}.shop.test/v2
+    variables: { region: { default: eu } }
+paths:
+  /users:
+    get:
+      operationId: list-users
+      summary: Find users
+      parameters:
+        - $ref: ./shared.yaml#/Limit
+        - { name: role, in: query, schema: { $ref: "#/components/schemas/Role" } }
+        - { name: ids, in: query, explode: false, schema: { type: array, items: { type: integer } } }
+        - { name: tag, in: query, schema: { type: [array, "null"], items: { type: string } } }
+        - { name: created, in: query, style: deepObject, schema: { type: object, properties: { from: { type: string, format: date }, to: { type: string } } } }
+        - { name: filter, in: query, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string } } } } } }
+        - { name: page, in: query, schema: { type: object, properties: { cursor: { type: string }, size: { type: integer } } } }
+        - { name: session, in: cookie, schema: { type: string } }
+      responses:
+        "200": { description: The users, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/User" } } } } }
+        default: { $ref: "#/components/responses/Failed" }
+    post:
+      operationId: CreateUser
+      parameters:
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+        - { name: X-Source, in: header, required: true, schema: { enum: [web, app] } }
+        - { name: Referer, in: header, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+      responses:
+        "201": { description: Made, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "409": { description: Taken, content: { application/json: { schema: { type: object, required: [by], properties: { by: { $ref: "#/components/schemas/UserId" } } } } } }
+        "422": { $ref: "#/components/responses/Failed" }
+        "441": { $ref: "#/components/responses/Failed" }
+        4XX: { $ref: "#/components/responses/Failed" }
+  /users/{id}:
+    parameters:
+      - { name: id, in: path, required: true, description: Whose, schema: { $ref: "#/components/schemas/UserId" } }
+    get:
+      operationId: getUser
+      responses:
+        "200": { description: The user, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "204": { description: Hidden }
+    head: { operationId: hasUser, responses: { "200": { description: Yes } } }
+    patch:
+      operationId: changeUser
+      description: |
+        Changes what is given.
+        */ export const hacked = 1; /*
+        @ts-ignore
+      deprecated: true
+      requestBody: { content: { application/merge-patch+json: { schema: { type: object, properties: { name: { type: [string, "null"] } } } } } }
+      responses: { "204": { description: Done } }
+    delete: { responses: { "204": { description: Gone } } }
+  /users/{id}/photo:
+    put:
+      operationId: setPhoto
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: binary }
+                alt: { type: string }
+                crop: { type: object, properties: { x: { type: integer } } }
+          application/json: { schema: { type: object, required: [url], properties: { url: { type: string } } } }
+      responses: { "200": { description: Where it is, content: { text/plain: { schema: { type: string } } } } }
+  /search:
+    post:
+      operationId: search
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            encoding: { price: { style: deepObject, explode: true } }
+            schema: { type: object, properties: { q: { type: string }, price: { type: object, properties: { lt: { type: number } } } } }
+      responses:
+        "200":
+          description: What was found
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf: [{ $ref: "#/components/schemas/Book" }, { $ref: "#/components/schemas/Record" }, { $ref: "#/components/schemas/Bundle" }]
+                  discriminator: { propertyName: kind, mapping: { book: "#/components/schemas/Book", ebook: "#/components/schemas/Book", record: Record } }
+  /files/{name}.{format}:
+    get:
+      operationId: getFile
+      servers: [{ url: https://files.shop.test }]
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: format, in: path, required: true, schema: { enum: [png, pdf] } }
+      responses: { "200": { description: The file, content: { image/png: {}, application/pdf: {} } } }
+  /events:
+    get: { operationId: events, responses: { "200": { description: Changes, content: { text/event-stream: { schema: { type: string } } } } } }
+components:
+  responses:
+    Failed: { description: It failed, content: { application/problem+json: { schema: { $ref: ./shared.yaml#/Problem } } } }
+  schemas:
+    UserId: { type: string, format: uuid }
+    Role:
+      description: What someone may do
+      anyOf: [{ const: admin }, { const: member }, { type: string }]
+    User:
+      type: object
+      required: [id, name, role]
+      properties:
+        id: { $ref: "#/components/schemas/UserId", readOnly: true }
+        name: { type: string, description: "As they write it: {@link x} */" }
+        password: { type: string, writeOnly: true }
+        role: { $ref: "#/components/schemas/Role" }
+        boss: { oneOf: [{ $ref: "#/components/schemas/User" }, { type: "null" }] }
+        settings: { type: object, properties: { theme: { enum: [dark, light] } }, additionalProperties: { type: boolean } }
+        old: { type: string, deprecated: true }
+    Item: { type: object, required: [title, kind], properties: { title: { type: string }, kind: { type: string } } }
+    Book:
+      allOf: [{ $ref: "#/components/schemas/Item" }, { type: object, required: [pages], properties: { pages: { type: integer } } }]
+    Record: { allOf: [{ $ref: "#/components/schemas/Item" }], properties: { minutes: { type: number } } }
+    Bundle:
+      type: object
+      required: [kind, items]
+      properties:
+        kind: { const: Bundle }
+        items: { type: array, items: { anyOf: [{ $ref: "#/components/schemas/Book" }, { $ref: "#/components/schemas/Bundle" }] } }

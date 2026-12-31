@@ -10,6 +10,7 @@
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
     "./check": { "types": "./dist/check.d.ts", "default": "./dist/check.js" },
+    "./endpoint": { "types": "./dist/endpoint.d.ts", "default": "./dist/endpoint.js" },
     "./upload": { "types": "./dist/upload.d.ts", "default": "./dist/upload.js" },
     "./testing": { "types": "./dist/testing.d.ts", "default": "./dist/testing.js" }
   },

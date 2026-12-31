@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true, "noEmit": true, "lib": ["ES2024", "DOM", "DOM.Iterable"], "types": ["bun"],
+    "paths": { "safefetch": ["../core/src/index.ts"], "safefetch/*": ["../core/src/*.ts"] },
+    "tsBuildInfoFile": "../../node_modules/.cache/openapi-tests.tsbuildinfo"
+  },
+  "include": ["test", "src", "../core/src", "../core/test/helpers.ts"]
+}

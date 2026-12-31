@@ -16,8 +16,14 @@ import type { Wrong } from "./wrong.ts";
 /** How to read an answer that isn't JSON. */
 export type ReadAs = "text" | "blob" | "response" | "none";
 
-/** What the server says with a status, by status. */
-export type ErrorSchemas = { readonly [S in FailureStatus]?: Schema<unknown> };
+/** Statuses that `errors` can name together. */
+export type ErrorClass = "4xx" | "5xx";
+/**
+ * What the server says with a status, by status. `"4xx"` and `"5xx"` are for
+ * those you don't list: their `data` is `undefined` when the answer is
+ * something else, such as a proxy's own error page.
+ */
+export type ErrorSchemas = { readonly [S in FailureStatus | ErrorClass]?: Schema<unknown> };
 
 /** Every option but the two that say what an answer is. */
 export interface SendOptions extends Pick<RequestInit, "cache" | "credentials" | "integrity" | "keepalive" | "priority" | "referrer" | "referrerPolicy"> {
@@ -89,7 +95,7 @@ export type GivenOptions = SendOptions & { readonly schema?: unknown; readonly e
 export interface AnswerOptions<S extends Schema<unknown> = Schema<unknown>, E extends ErrorSchemas = ErrorSchemas> {
   /** What the answer has to be. Its type is the type of `data`; without one, `data` is `unknown`. */
   readonly schema?: S;
-  /** What the server says with a status: that failure then has it as `data`, checked. */
+  /** What the server says with a status, or with any `"4xx"` or `"5xx"`: that failure then has it as `data`, checked. */
   readonly errors?: E;
 }
 
@@ -116,6 +122,8 @@ export type Is<O, M> = [MethodOf<O>] extends [M] ? true : false;
 
 /** Whether errors have a declared shape. The answer to HEAD has no body to have one. */
 type Declares<O> = Is<O, "HEAD"> extends true ? "no" : Presence<O, "errors">;
+/** What is declared for a class is taken only if it fits, so it can't fail. */
+type OnlyClasses<O> = O extends { readonly errors: infer E } ? [Exclude<keyof E, ErrorClass>] extends [never] ? true : false : false;
 
 /** The statuses whose answer has a declared shape, and that shape's type. */
 export type ErrorsOf<O> =
@@ -142,7 +150,7 @@ export type KindsOf<O> =
   | (O extends { readonly totalTimeout: false } ? never : Presence<O, "totalTimeout"> extends "no" ? never : "timeout")
   | (Presence<O, "auth"> extends "no" ? never : O extends { readonly auth: false } ? never : "auth")
   | (ReadsJson<O> extends true ? "parse" : never)
-  | (Declares<O> extends "no" ? never : "parse" | "invalid-data")
+  | (Declares<O> extends "no" ? never : OnlyClasses<O> extends true ? never : "parse" | "invalid-data")
   | (Presence<O, "schema"> extends "no" ? never : "invalid-data");
 
 /** What a request with these options gives. */
@@ -169,19 +177,19 @@ export type RetryFault<O, Retry> =
   : [Exclude<MethodOf<O>, IdempotentMethod>] extends [never] ? O extends { readonly body: ReadableStream } ? Wrong<"a stream can't be sent again: it is gone"> : never
   : Presence<O, "idempotencyKey"> extends "yes" ? O extends { readonly body: ReadableStream } ? Wrong<"a stream can't be sent again: it is gone"> : never
   : Wrong<"sent twice, this could do its work twice: add an idempotencyKey">;
-type ShareFault<O, Wanted> =
+export type ShareFault<O, Wanted> =
   [Wanted] extends [false] ? never
   : Presence<O, "baseUrl"> extends "no" ? Wrong<"only a client can share answers: make one with createClient()">
   : [MethodOf<O>] extends ["GET" | "QUERY"]
     ? O extends { readonly as: "response" } ? Wrong<"a Response can be read only once, so it can't be shared: read it as something else"> : TimeoutFault<Wanted>
     : Wrong<"only GET and QUERY can be shared: anything else may do its work each time">;
-type DownloadFault<O, Full> =
+export type DownloadFault<O, Full> =
   Is<Full, "HEAD"> extends true ? Wrong<"the answer to HEAD has no body to download">
   : Full extends { readonly as: "response" | "none" } ? Wrong<"the answer isn't read here, so nobody knows how far it is: read it as text or blob">
   : O extends { readonly dedupe: true } | { readonly cacheFor: Duration } ? Wrong<"an answer that is shared can't say how far it is: leave out dedupe and cacheFor">
   : never;
-type CustomOf<O> = O extends { readonly customHeaders: readonly (infer Name extends string)[] } ? Name : never;
-type RuntimeOf<O> = O extends { readonly runtime: infer R } ? R : "browser";
+export type CustomOf<O> = O extends { readonly customHeaders: readonly (infer Name extends string)[] } ? Name : never;
+export type RuntimeOf<O> = O extends { readonly runtime: infer R } ? R : "browser";
 
 export type Or<Fault, Fine> = [Fault] extends [never] ? Fine : Fault;
 
@@ -191,6 +199,9 @@ export type Or<Fault, Fine> = [Fault] extends [never] ? Fine : Fault;
  * one, about options nobody wrote, would only hide it.
  */
 export type IsFallback<O, Given = GivenOptions> = "integrity" extends keyof O ? ([Omit<Given, "method">] extends [O] ? true : false) : false;
+
+/** `errors` as given, with a message at a status no request fails with. */
+export type CheckedErrors<E> = { readonly [S in keyof E]: S extends FailureStatus | `${FailureStatus}` | ErrorClass ? unknown : Wrong<"no request fails with this status"> };
 
 /**
  * The options as given, with a message in place of each one that is wrong or
@@ -203,7 +214,7 @@ export type IsFallback<O, Given = GivenOptions> = "integrity" extends keyof O ? 
 export type Checked<O, Path extends string = string, Full = O, Given = GivenOptions> = IsFallback<O, Given> extends true ? O : {
   readonly [K in keyof O]:
     K extends "schema" ? unknown
-    : K extends "errors" ? { readonly [S in keyof O[K]]: S extends FailureStatus | `${FailureStatus}` ? unknown : Wrong<"no request fails with this status"> }
+    : K extends "errors" ? CheckedErrors<O[K]>
     : K extends "params" ? CheckedParams<Path, O[K]>
     : K extends "method" ? Or<MethodFault<Full>, O[K]>
     : K extends "as" ? Presence<Full, "schema"> extends "no" ? O[K] : Wrong<"a schema is for JSON: leave out schema or as">

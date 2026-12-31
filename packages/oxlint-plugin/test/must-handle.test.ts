@@ -186,3 +186,16 @@ tester.run("uploads", mustHandle, {
     { name: "somebody else's", code: `import { upload } from "./mine"; await upload("/a");` },
   ],
 });
+
+tester.run("endpoints", mustHandle, {
+  invalid: [
+    { name: "made here", code: `import { endpoint } from "safefetch/endpoint"; const getUser = endpoint("GET /a"); const r = await getUser(api); if (r.ok) go();`, errors: [{ messageId: "variable", data: { name: "r" } }] },
+    { ...from(`import { findUsers } from "./api"; await findUsers(api);`), errors: [{ messageId: "dropped" }] },
+    { ...from(`import * as users from "./api"; await users.findUsers(api);`), errors: [{ messageId: "dropped" }] },
+  ],
+  valid: [
+    from(`import { findUsers } from "./api"; const r = await findUsers(api); if (!r.ok) show(r.error);`),
+    from(`import { findUsers } from "./api"; show(findUsers.route);`),
+    { name: "described, not sent", code: `import { endpoint } from "safefetch/endpoint"; export const getUser = endpoint("GET /a");` },
+  ],
+});

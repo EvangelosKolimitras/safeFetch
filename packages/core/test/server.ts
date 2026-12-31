@@ -16,6 +16,10 @@ export function startServer(): string {
         case "status": return new Response(url.searchParams.get("body") ?? `status ${detail}`, { status: Number(detail), headers: Object.fromEntries(new URLSearchParams(url.searchParams.get("headers") ?? "")) });
         case "bodyless": return new Response(null, { status: Number(detail) });
         case "echo": return Response.json({ method: request.method, headers: Object.fromEntries(request.headers), body: await request.text() });
+        case "form": return Response.json([
+          request.headers.get("content-type")?.split(";")[0],
+          ...await Promise.all(([...(await request.formData()).entries()] as [string, string | File][]).map(async ([key, value]) => [key, typeof value === "string" ? value : `${value.name}: ${await value.text()}`])),
+        ]);
         case "slow": await Bun.sleep(1000); return Response.json(1);
         case "slow-body": return new Response(new ReadableStream({
           async start(controller) {

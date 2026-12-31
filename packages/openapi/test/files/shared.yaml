@@ -1,0 +1,11 @@
+Problem:
+  type: object
+  required: [title]
+  properties:
+    title: { type: string }
+    fields: { type: array, items: { type: string } }
+Limit:
+  name: limit
+  in: query
+  description: How many to answer with
+  schema: { type: integer, maximum: 100 }

@@ -4,7 +4,7 @@ import { Clock } from "./clock.ts";
 import { toMilliseconds, type Duration } from "./duration.ts";
 import type { InvalidReason, SentRequest } from "./errors.ts";
 import type { Hooks, Progress } from "./hooks.ts";
-import type { ReadAs, RequestOptions } from "./options.ts";
+import type { ErrorSchemas, ReadAs, RequestOptions } from "./options.ts";
 import { failure, success, type AnyError, type Failure, type Success } from "./result.ts";
 import { delayOf, isPassing, retriesOf } from "./retry.ts";
 import { validate, type Schema } from "./schema.ts";
@@ -226,7 +226,7 @@ export async function send(given: string | URL, options: FullRequest): Promise<S
         return "renew";
       }
 
-      if (!response.ok) return { ...await turnedDown(response, isFailureStatus(code) && method !== "HEAD" ? errors?.[code] : undefined, broken, clock), ...(state && { jitter: state.jitter }) };
+      if (!response.ok) return { ...await turnedDown(response, method === "HEAD" ? undefined : errors, broken, clock), ...(state && { jitter: state.jitter }) };
       let data: unknown;
       if (as === "response") data = response;
       else if (as === "none" || method === "HEAD") discard(response);
@@ -310,8 +310,10 @@ export function discard(response: Response): void {
 }
 
 /** An answer whose status isn't a success. */
-async function turnedDown(response: Response, schema: Schema<unknown> | undefined, broken: (cause: unknown) => Failed, clock: Clock): Promise<Failed> {
+async function turnedDown(response: Response, errors: ErrorSchemas | undefined, broken: (cause: unknown) => Failed, clock: Clock): Promise<Failed> {
   const { status: code, headers } = response;
+  const known = isFailureStatus(code), group = failureClass(code);
+  const schema = known ? errors?.[code] : undefined;
   let body = "";
   try {
     body = await response.text();
@@ -325,11 +327,15 @@ async function turnedDown(response: Response, schema: Schema<unknown> | undefine
     const checked = await readJson(body, response, schema);
     if ("kind" in checked) return { reason: checked, ...more };
     declared = { data: checked.value };
+  } else if (group === "4xx" || group === "5xx") {
+    const shared = errors?.[group];
+    // A proxy in between may answer with a page of its own: that is no reason to lose the status
+    const checked = shared && await readJson(body, response, shared);
+    if (checked !== undefined) declared = { data: "kind" in checked ? undefined : checked.value };
   }
-  const known = isFailureStatus(code);
   const name = known ? statusName(code) : undefined;
   return { ...more, reason: {
-    kind: "http", status: known ? code : "other", code, class: failureClass(code), name, headers, body, ...declared, ...extras(code, headers),
+    kind: "http", status: known ? code : "other", code, class: group, name, headers, body, ...declared, ...extras(code, headers),
     why: `the server answered ${code}${name === undefined ? "" : ` ${name}`}`,
   } as Reason };
 }

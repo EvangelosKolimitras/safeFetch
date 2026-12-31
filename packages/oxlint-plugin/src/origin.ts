@@ -53,7 +53,7 @@ export class Origins {
       case "CallExpression": {
         const callee = this.of(node.callee, depth - 1);
         // A client can't be called: this is a function from one of `clients`, such as `useApi()`
-        return callee === "createClient" || callee === "client" ? "client" : null;
+        return callee === "createClient" || callee === "client" ? "client" : callee === "endpoint" ? "request" : null;
       }
       case "ArrowFunctionExpression": case "FunctionExpression": return this.#function(node, depth - 1);
       case "LogicalExpression": return this.of(node.left, depth - 1) ?? this.of(node.right, depth - 1);
