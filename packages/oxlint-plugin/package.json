@@ -1,0 +1,18 @@
+{
+  "name": "oxlint-plugin-safefetch",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Finds safeFetch results whose failures nobody handles",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/EvangelosKolimitras/safeFetch.git", "directory": "packages/oxlint-plugin" },
+  "type": "module",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./recommended.json": "./recommended.json"
+  },
+  "files": ["dist", "recommended.json"],
+  "engines": { "node": ">=22" },
+  "dependencies": { "@oxlint/plugins": "^1.100.0" },
+  "peerDependencies": { "oxlint": ">=1.100.0", "oxlint-tsgolint": ">=7.0.2008" },
+  "peerDependenciesMeta": { "oxlint": { "optional": true }, "oxlint-tsgolint": { "optional": true } }
+}

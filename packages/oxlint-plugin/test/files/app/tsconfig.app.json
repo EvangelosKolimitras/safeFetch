@@ -1,0 +1,5 @@
+{
+  "extends": "./base",
+  /* what scaffolds write: comments, and commas nobody needs */
+  "compilerOptions": { "strict": true, },
+}

@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "composite": true, "noEmit": true, "lib": ["ES2024"], "types": ["bun"], "tsBuildInfoFile": "../../node_modules/.cache/oxlint-plugin-tests.tsbuildinfo" },
+  "include": ["test", "src"],
+  "exclude": ["test/files", "test/project"]
+}

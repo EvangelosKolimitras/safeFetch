@@ -7,5 +7,5 @@
     "types": ["bun"],
     "tsBuildInfoFile": "../../node_modules/.cache/tests.tsbuildinfo"
   },
-  "include": ["test", "src"]
+  "include": ["test", "src", "cli"]
 }

@@ -1,12 +1,14 @@
 /**
  * What gets published, used the way an app does: pack it, install it into an
  * empty project, type-check that with and without the strictest flags, and run
- * it under Node and Bun.
+ * it under Node and Bun. Then set up the lint rules there with
+ * `safefetch init`, and see that oxlint finds exactly the mistakes marked in
+ * `packages/oxlint-plugin/test/project`.
  */
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, realpath, rm, symlink } from "node:fs/promises";
 
 const root = new URL("..", import.meta.url).pathname;
-const app = `${root}node_modules/.cache/package-test`;
+const app = `${root}.cache/package-test`;
 
 function run(what: string, command: readonly string[], cwd: string): string {
   const done = Bun.spawnSync([...command], { cwd });
@@ -22,11 +24,15 @@ function run(what: string, command: readonly string[], cwd: string): string {
 run("builds", ["bun", "scripts/build.ts"], root);
 await rm(app, { recursive: true, force: true });
 await mkdir(`${app}/node_modules`, { recursive: true });
-run("packs", ["bun", "pm", "pack", "--destination", app], `${root}packages/core`);
-const tarball = [...new Bun.Glob("*.tgz").scanSync(app)][0];
-if (tarball === undefined) throw new Error("No tarball");
-run("unpacks", ["tar", "-xzf", tarball], app);
-await cp(`${app}/package`, `${app}/node_modules/safefetch`, { recursive: true });
+for (const [folder, name] of [["core", "safefetch"], ["oxlint-plugin", "oxlint-plugin-safefetch"]] as const) {
+  const to = `${app}/packed/${name}`;
+  await mkdir(to, { recursive: true });
+  run(`packs ${name}`, ["bun", "pm", "pack", "--destination", to], `${root}packages/${folder}`);
+  const tarball = [...new Bun.Glob("*.tgz").scanSync(to)][0];
+  if (tarball === undefined) throw new Error("No tarball");
+  run(`unpacks ${name}`, ["tar", "-xzf", tarball], to);
+  await cp(`${to}/package`, `${app}/node_modules/${name}`, { recursive: true });
+}
 
 await Bun.write(`${app}/package.json`, JSON.stringify({ name: "app", type: "module" }));
 await Bun.write(`${app}/app.ts`, `
@@ -99,3 +105,44 @@ for (const [name, compilerOptions] of Object.entries(configs)) {
 }
 run("runs in Node", ["node", "run.mjs"], app);
 run("runs in Bun", ["bun", "run.mjs"], app);
+
+// The lint rules, in a project of their own
+const project = `${app}/lint`;
+await cp(`${root}packages/oxlint-plugin/test/project`, project, { recursive: true });
+await Bun.write(`${project}/package.json`, JSON.stringify({ name: "app", type: "module" }));
+await mkdir(`${project}/node_modules/.bin`, { recursive: true });
+for (const name of ["safefetch", "oxlint-plugin-safefetch"]) await cp(`${app}/node_modules/${name}`, `${project}/node_modules/${name}`, { recursive: true });
+for (const name of ["@oxlint", "oxlint", "oxlint-tsgolint", "typescript", ".bin/oxlint", ".bin/tsgolint"]) await symlink(await realpath(`${root}node_modules/${name}`), `${project}/node_modules/${name}`);
+
+run("type-checks what is linted", ["bunx", "tsc", "-p", project], root);
+run("sets up the rules in Node", ["node", "node_modules/safefetch/dist/cli/index.js", "init"], project);
+
+const expected: string[] = [];
+for (const file of [...new Bun.Glob("src/*").scanSync(project)].toSorted()) {
+  for (const [i, line] of (await Bun.file(`${project}/${file}`).text()).split("\n").entries()) {
+    for (const rule of line.split("// ✗ ")[1]?.split(" ") ?? []) expected.push(`${file}:${i + 1} ${rule}`);
+  }
+}
+function compare(what: string, found: readonly string[]): void {
+  const missing = expected.filter((one) => !found.includes(one)), extra = found.filter((one) => !expected.includes(one));
+  if (missing.length > 0 || extra.length > 0 || found.length !== expected.length) {
+    console.error(`✗ ${what}\nNot found:\n  ${missing.join("\n  ")}\nFound, and not marked:\n  ${extra.join("\n  ")}`);
+    process.exit(1);
+  }
+  console.log(`✓ ${what}`);
+}
+
+const setups = {
+  ".oxlintrc.json": undefined,
+  "oxlint.config.ts": `import { defineConfig } from "oxlint";\nimport safefetch from "oxlint-plugin-safefetch/recommended.json" with { type: "json" };\nexport default defineConfig({ extends: [safefetch] });\n`,
+};
+for (const [name, text] of Object.entries(setups)) {
+  if (text !== undefined) {
+    await rm(`${project}/.oxlintrc.json`);
+    await Bun.write(`${project}/${name}`, text);
+  }
+  const lint = Bun.spawnSync(["node", "node_modules/oxlint/bin/oxlint", "--no-ignore=vcs", "--format=unix", "src"], { cwd: project });
+  const found = [...lint.stdout.toString().matchAll(/^(.+?):(\d+):\d+: .*\[Error\/(\w+)\(([\w-]+)\)\]$/gm)].map(([, file, line, plugin, rule]) => `${file}:${line} ${plugin}/${rule}`);
+  if (found.length === 0) console.error(lint.stdout.toString() + lint.stderr.toString());
+  compare(`oxlint finds the ${expected.length} mistakes, set up in ${name}`, found);
+}

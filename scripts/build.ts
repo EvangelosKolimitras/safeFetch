@@ -1,7 +1,12 @@
-/** Builds `packages/core/dist`: plain ES modules and their types. */
+/** Builds each package's `dist`: plain ES modules and their types. */
 import { rm } from "node:fs/promises";
 
 const root = new URL("..", import.meta.url).pathname;
-await rm(`${root}packages/core/dist`, { recursive: true, force: true });
-const built = Bun.spawnSync(["bunx", "tsc", "-p", "packages/core", "--composite", "false", "--incremental", "false", "--declaration", "--tsBuildInfoFile", "null"], { cwd: root, stdio: ["ignore", "inherit", "inherit"] });
-process.exit(built.exitCode);
+const PACKAGES: Readonly<Record<string, readonly string[]>> = { "packages/core": ["packages/core", "packages/core/cli"], "packages/oxlint-plugin": ["packages/oxlint-plugin"] };
+
+const codes = await Promise.all(Object.entries(PACKAGES).map(async ([folder, projects]) => {
+  await rm(`${root}${folder}/dist`, { recursive: true, force: true });
+  return Promise.all(projects.map((project) =>
+    Bun.spawn(["bunx", "tsc", "-p", project, "--composite", "false", "--incremental", "false", "--declaration", "--tsBuildInfoFile", "null"], { cwd: root, stdio: ["ignore", "inherit", "inherit"] }).exited));
+}));
+process.exit(codes.flat().find((code) => code !== 0) ?? 0);

@@ -1,0 +1,13 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": ".",
+    "outDir": "../dist/cli",
+    "rewriteRelativeImportExtensions": true,
+    "lib": ["ES2024"],
+    "types": ["bun"],
+    "tsBuildInfoFile": "../../../node_modules/.cache/cli.tsbuildinfo"
+  },
+  "include": ["."]
+}

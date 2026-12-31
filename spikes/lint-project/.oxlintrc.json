@@ -1,1 +1,0 @@
-{ "extends": ["./node_modules/oxlint-plugin-spikefetch/recommended.json"], "categories": { "correctness": "off" }, "rules": { "safefetch/must-handle": ["error", { "clients": ["./api"] }] } }

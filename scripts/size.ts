@@ -15,7 +15,7 @@ for (const [name, { code, limit }] of Object.entries(BUDGETS)) {
   const entry = `${root}packages/core/src/__size.ts`;
   const built = await Bun.build({ entrypoints: [entry], files: { [entry]: code }, minify: true, target: "browser" });
   const text = await built.outputs[0]?.text();
-  if (!built.success || text === undefined) throw new Error(`${name}: ${built.logs.join("\n")}`);
+  if (!built.success || text === undefined) throw new Error(`${name}: ${built.logs.map((log) => log.message).join("\n")}`);
   const size = Bun.gzipSync(text).byteLength;
   console.log(`${size > limit ? "✗" : "✓"} ${name}: ${size} of ${limit} bytes`);
   failed ||= size > limit;

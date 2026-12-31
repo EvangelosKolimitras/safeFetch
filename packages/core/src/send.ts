@@ -86,6 +86,7 @@ export async function send(given: string | URL, options: FullRequest): Promise<S
       const ended = clock.why();
       if (ended !== undefined) return { reason: ended, again: ended.kind === "timeout" && ended.limit === "attempt" };
       return { again: true, reason: {
+        // oxlint-disable-next-line typescript/no-unnecessary-boolean-literal-compare -- Node has a navigator without onLine
         kind: "network", offline: typeof navigator === "object" && navigator.onLine === false, cause,
         why: "no answer: no connection, an unknown host, a bad certificate, or blocked by CORS, a security policy or an ad blocker",
       } };

@@ -12,6 +12,7 @@
     "./check": { "types": "./dist/check.d.ts", "default": "./dist/check.js" },
     "./testing": { "types": "./dist/testing.d.ts", "default": "./dist/testing.js" }
   },
+  "bin": { "safefetch": "./dist/cli/index.js" },
   "files": ["dist"],
   "engines": { "node": ">=22" }
 }

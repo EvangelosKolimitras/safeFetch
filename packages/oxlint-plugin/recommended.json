@@ -1,0 +1,10 @@
+{
+  "options": { "typeAware": true },
+  "jsPlugins": [{ "name": "safefetch", "specifier": "oxlint-plugin-safefetch" }],
+  "rules": {
+    "safefetch/must-handle": "error",
+    "safefetch/no-raw-fetch": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/switch-exhaustiveness-check": ["error", { "considerDefaultExhaustiveForUnions": true }]
+  }
+}

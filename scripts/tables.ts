@@ -29,6 +29,7 @@ function parseCsv(text: string): readonly Readonly<Record<string, string>>[] {
 }
 
 async function registry(path: string, columns: readonly string[]): Promise<readonly Readonly<Record<string, string>>[]> {
+  // oxlint-disable-next-line safefetch/no-raw-fetch -- safeFetch needs the tables this writes
   const answer = await fetch(`https://www.iana.org/assignments/${path}`, { signal: AbortSignal.timeout(20_000) });
   if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
   const rows = parseCsv(await answer.text());

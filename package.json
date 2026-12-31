@@ -5,7 +5,7 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "check": "bun scripts/check.ts",
-    "test": "bun test packages",
+    "test": "bun test packages/core packages/oxlint-plugin",
     "test:types": "tsc -b tsconfig.json",
     "lint": "oxlint packages scripts",
     "build": "bun scripts/build.ts",
@@ -16,8 +16,10 @@
     "tables": "bun scripts/tables.ts"
   },
   "devDependencies": {
+    "@oxlint/plugins": "1.100.0",
     "@types/bun": "1.5.0",
     "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000",
     "typescript": "7.1.2"
   }
 }

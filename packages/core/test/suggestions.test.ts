@@ -52,8 +52,8 @@ async function suggestions(): Promise<ReadonlyMap<string, readonly string[]>> {
   const server = Bun.spawn(["bunx", "tsc", "--lsp", "--stdio"], { stdin: "pipe", stdout: "pipe", stderr: "ignore", cwd: import.meta.dir });
   const send = (message: object): void => {
     const body = JSON.stringify({ jsonrpc: "2.0", ...message });
-    server.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
-    server.stdin.flush();
+    void server.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
+    void server.stdin.flush();
   };
   send({ id: 0, method: "initialize", params: { processId: process.pid, rootUri: new URL(".", import.meta.url).href, capabilities: { textDocument: { completion: {} } } } });
 

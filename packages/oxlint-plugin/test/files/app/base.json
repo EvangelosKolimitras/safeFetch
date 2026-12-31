@@ -1,0 +1,1 @@
+{ "compilerOptions": { "paths": { "@/*": ["./src/missing/*", "./src/*"], "orders": ["../nested"] } } }

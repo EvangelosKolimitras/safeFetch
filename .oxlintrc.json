@@ -1,6 +1,24 @@
 {
   "categories": { "correctness": "error", "suspicious": "error" },
+  "options": { "typeAware": true },
   "plugins": ["typescript", "unicorn", "import"],
-  "ignorePatterns": ["dist", "spikes"],
-  "rules": { "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }], "unicorn/consistent-function-scoping": "off", "typescript/no-explicit-any": "error", "typescript/no-non-null-assertion": "error" }
+  "jsPlugins": [{ "name": "safefetch", "specifier": "./packages/oxlint-plugin/src/index.ts" }],
+  "ignorePatterns": ["dist", "packages/oxlint-plugin/test/files", "packages/oxlint-plugin/test/project"],
+  "rules": {
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+    "unicorn/consistent-function-scoping": "off",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    // At odds with code whose point is its types: the tests narrow and widen on purpose, and brands are made with `as`
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/no-unnecessary-type-assertion": "off",
+    "typescript/no-unnecessary-type-arguments": "off",
+    "typescript/no-unnecessary-type-parameters": "off",
+    "typescript/no-meaningless-void-operator": "off",
+    // TypeScript's noImplicitReturns does this, and knows `return void`
+    "typescript/consistent-return": "off",
+    "typescript/switch-exhaustiveness-check": ["error", { "considerDefaultExhaustiveForUnions": true }],
+    "safefetch/must-handle": "error",
+    "safefetch/no-raw-fetch": "error"
+  }
 }

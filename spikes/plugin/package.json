@@ -1,1 +1,0 @@
-{ "name": "oxlint-plugin-spikefetch", "version": "0.0.1", "type": "module", "exports": { ".": "./index.js", "./recommended.json": "./recommended.json" }, "files": ["index.js","recommended.json"], "dependencies": { "@oxlint/plugins": "1.100.0" } }
