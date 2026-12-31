@@ -1,0 +1,1 @@
+{ "jsPlugins": [{ "name": "safefetch", "specifier": "oxlint-plugin-spikefetch" }], "rules": { "safefetch/must-handle": "error", "safefetch/no-raw-fetch": "error", "typescript/no-floating-promises": "error", "typescript/switch-exhaustiveness-check": "error" } }
