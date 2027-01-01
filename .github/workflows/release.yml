@@ -17,12 +17,12 @@ jobs:
       # Says who publishes, to npm and to JSR: there is no token to steal
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
       # Publishing without a token takes npm 11.5.1 or later, which comes with Node 24
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
