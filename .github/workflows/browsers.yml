@@ -1,0 +1,39 @@
+name: Browsers
+on:
+  push:
+    branches: [main]
+    paths: ["packages/core/src/**", "packages/core/test/browser/**", "bun.lock", ".github/workflows/browsers.yml"]
+  pull_request:
+    paths: ["packages/core/src/**", "packages/core/test/browser/**", "bun.lock", ".github/workflows/browsers.yml"]
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  engines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright-core install --with-deps chromium firefox webkit
+      - run: bun run check:browsers
+  # The real one: WebKit from Playwright has another network layer
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: sudo safaridriver --enable
+      # Safari can't be told to ignore who made a certificate, so this Mac has to trust it
+      - run: sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$(bun packages/core/test/browser/run.ts certificate)"
+      - run: bun run check:browsers safari

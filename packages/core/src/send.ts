@@ -10,6 +10,7 @@ import { delayOf, isPassing, retriesOf } from "./retry.ts";
 import { validate, type Schema } from "./schema.ts";
 import type { Flight, FlightState, Shared } from "./share.ts";
 import { failureClass, isFailureStatus, isSuccess, statusName } from "./status.ts";
+import { Trace } from "./transport.ts";
 import { resolveUrl, type UrlParts } from "./url.ts";
 
 /** A request with everything a client adds to it. */
@@ -136,7 +137,7 @@ export async function send(given: string | URL, options: FullRequest): Promise<S
   /** Send it, and tell the hooks. */
   const launch = (ask: (state: FlightState) => Promise<Response>): Flight => {
     const info = { request, attempt: attempt + 1 };
-    const state: FlightState = { jitter: Math.random() };
+    const state: FlightState = { jitter: Math.random(), trace: mock === undefined ? new Trace(target.url.href) : undefined };
     const tell = <T>(hook: ((info: T) => void) | undefined, what: T): void => {
       try {
         hook?.(what);
@@ -149,6 +150,7 @@ export async function send(given: string | URL, options: FullRequest): Promise<S
       tell(onRequest, info);
       const began = performance.now();
       const response = await ask(state);
+      state.trace?.answered(response);
       tell(onResponse, { ...info, code: response.status, headers: response.headers, ms: performance.now() - began });
       return response;
     };
@@ -213,7 +215,8 @@ export async function send(given: string | URL, options: FullRequest): Promise<S
         ({ state } = flight);
         attempt++;
         try {
-          response = await flight.answer;
+          // Raced, here and below: Safari's engine can leave a body waiting forever, aborted or not
+          response = await clock.race(flight.answer);
         } catch (cause) {
           return broken(cause, state);
         }
@@ -226,13 +229,13 @@ export async function send(given: string | URL, options: FullRequest): Promise<S
         return "renew";
       }
 
-      if (!response.ok) return { ...await turnedDown(response, method === "HEAD" ? undefined : errors, broken, clock), ...(state && { jitter: state.jitter }) };
+      if (!response.ok) return { ...await turnedDown(response, method === "HEAD" ? undefined : errors, broken, clock, state?.trace), ...(state && { jitter: state.jitter }) };
       let data: unknown;
       if (as === "response") data = response;
       else if (as === "none" || method === "HEAD") discard(response);
       else {
         try {
-          data = await read(onDownload === undefined ? response : counted(response, onDownload, (error) => { if (state !== undefined) state.bug = { error }; }), as);
+          data = await clock.race(read(onDownload === undefined ? response : counted(response, onDownload, (error) => { if (state !== undefined) state.bug = { error }; }), as));
         } catch (cause) {
           return broken(cause, state);
         }
@@ -242,7 +245,8 @@ export async function send(given: string | URL, options: FullRequest): Promise<S
           data = checked.value;
         }
       }
-      return { result: success(data, isSuccess(code) ? code : "other", code, received) };
+      if (as !== "response") await state?.trace?.settle();
+      return { result: success(data, isSuccess(code) ? code : "other", code, received, state?.trace) };
     } finally {
       clock.stop();
     }
@@ -310,13 +314,13 @@ export function discard(response: Response): void {
 }
 
 /** An answer whose status isn't a success. */
-async function turnedDown(response: Response, errors: ErrorSchemas | undefined, broken: (cause: unknown) => Failed, clock: Clock): Promise<Failed> {
+async function turnedDown(response: Response, errors: ErrorSchemas | undefined, broken: (cause: unknown) => Failed, clock: Clock, trace: Trace | undefined): Promise<Failed> {
   const { status: code, headers } = response;
   const known = isFailureStatus(code), group = failureClass(code);
   const schema = known ? errors?.[code] : undefined;
   let body = "";
   try {
-    body = await response.text();
+    body = await clock.race(response.text());
   } catch (cause) {
     // The status says more than a body that broke off, unless the body was what you asked for
     if (clock.why() !== undefined || schema !== undefined) return broken(cause);
@@ -333,9 +337,10 @@ async function turnedDown(response: Response, errors: ErrorSchemas | undefined, 
     const checked = shared && await readJson(body, response, shared);
     if (checked !== undefined) declared = { data: "kind" in checked ? undefined : checked.value };
   }
+  await trace?.settle();
   const name = known ? statusName(code) : undefined;
   return { ...more, reason: {
-    kind: "http", status: known ? code : "other", code, class: group, name, headers, body, ...declared, ...extras(code, headers),
+    kind: "http", status: known ? code : "other", code, class: group, name, headers, transport: trace?.transport, body, ...declared, ...extras(code, headers),
     why: `the server answered ${code}${name === undefined ? "" : ` ${name}`}`,
   } as Reason };
 }

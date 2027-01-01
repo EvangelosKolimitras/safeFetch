@@ -8,7 +8,7 @@ A version on npm can't be changed, and its number can't be used again. So look t
 
 1. `bun run release version 0.2.0` writes the version into every package.
 2. Say what is new in `CHANGELOG.md`, and what people have to change first.
-3. `bun run check` and `bun run release check`.
+3. `bun run check` and `bun run release check`. The workflow `browsers.yml` has to be green too: it runs the library in Chromium, Firefox, WebKit and Safari. `bun run check:browsers` does the same here, without Safari unless this is a Mac.
 4. Commit, get it onto `main`, and tag that commit: `git tag v0.2.0 && git push origin v0.2.0`.
 5. The workflow `release.yml` runs every gate again, and waits for someone to approve it. Then it publishes to npm and JSR. If it breaks off halfway, run it again: it leaves out what is there already.
 6. See that the pages on npm and JSR show the new version, and write the release notes on GitHub.

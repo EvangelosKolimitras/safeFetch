@@ -705,6 +705,7 @@ The request worked.
 | `status` | `SuccessStatus \| "other"` | The status, or `"other"` for a 2xx nobody is known to use. |
 | `code` | `number` | The status as a plain number. |
 | `headers` | `ReadonlyHeaders` | The answer's headers. Another origin has to expose most of them. |
+| `transport` | `Transport \| undefined` | The version of HTTP it came with, such as `"h3"`. Only browsers say it, and of another origin only if it sends `Timing-Allow-Origin`; otherwise, and for an answer from a cache, it is `undefined`. With `as: "response"` it is there once you have read the body, and a stream's messages don't have it. |
 
 ### `AbortedFailure`
 
@@ -952,6 +953,62 @@ Has all of `ChallengeOf`, and:
 | Name | Type | |
 |---|---|---|
 | `name` | `string` | What the server called it. |
+
+### `ClearHttp2Transport`
+
+HTTP/2 without encryption. Browsers don't speak it.
+
+| Name | Type | |
+|---|---|---|
+| `protocol` | `"h2c"` | The version of HTTP. |
+| `over` | `"tcp"` | What carries it. |
+| `encrypted` | `false` | Whether the connection is. |
+
+### `Http1Transport`
+
+HTTP/1.1, or older.
+
+| Name | Type | |
+|---|---|---|
+| `protocol` | `"http/0.9" \| "http/1.0" \| "http/1.1"` | The version of HTTP. |
+| `over` | `"tcp"` | What carries it. |
+| `encrypted` | `boolean` | Whether the connection is, as far as the server or a proxy in front of it. |
+
+### `Http2Transport`
+
+HTTP/2.
+
+| Name | Type | |
+|---|---|---|
+| `protocol` | `"h2"` | The version of HTTP. |
+| `over` | `"tcp"` | What carries it. |
+| `encrypted` | `true` | Whether the connection is, as far as the server or a proxy in front of it. |
+
+### `Http3Transport`
+
+HTTP/3, which goes over QUIC and is always encrypted.
+
+| Name | Type | |
+|---|---|---|
+| `protocol` | `"h3"` | The version of HTTP. |
+| `over` | `"quic"` | What carries it. QUIC goes over UDP. |
+| `encrypted` | `true` | Whether the connection is, as far as the server or a proxy in front of it. |
+
+### `HttpVersion`
+
+The versions of HTTP, by the names browsers report them with.
+
+```ts nocheck
+type HttpVersion = "http/0.9" | "http/1.0" | "http/1.1" | "h2" | "h2c" | "h3";
+```
+
+### `Transport`
+
+How an answer came, told apart by `protocol`.
+
+```ts nocheck
+type Transport = Http3Transport | Http2Transport | ClearHttp2Transport | Http1Transport;
+```
 
 ### `Duration`
 

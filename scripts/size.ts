@@ -3,12 +3,12 @@ const root = new URL("..", import.meta.url).pathname;
 
 /** Bytes. Raise one only for a feature that is worth it. */
 const BUDGETS: Readonly<Record<string, { readonly code: string; readonly limit: number }>> = {
-  "safeFetch": { code: `export { safeFetch } from "./index.ts";`, limit: 8100 },
-  "createClient": { code: `export { createClient } from "./index.ts";`, limit: 10700 },
-  "safeFetch and checks": { code: `export { safeFetch } from "./index.ts"; export { object, string, number, array } from "./check.ts";`, limit: 8600 },
-  "createClient and bearer": { code: `export { bearer, createClient } from "./index.ts";`, limit: 11300 },
-  "upload": { code: `export { upload } from "./upload.ts";`, limit: 9000 },
-  "createClient and an endpoint": { code: `export { createClient } from "./index.ts"; export { endpoint } from "./endpoint.ts";`, limit: 11300 },
+  "safeFetch": { code: `export { safeFetch } from "./index.ts";`, limit: 8700 },
+  "createClient": { code: `export { createClient } from "./index.ts";`, limit: 11200 },
+  "safeFetch and checks": { code: `export { safeFetch } from "./index.ts"; export { object, string, number, array } from "./check.ts";`, limit: 9250 },
+  "createClient and bearer": { code: `export { bearer, createClient } from "./index.ts";`, limit: 11700 },
+  "upload": { code: `export { upload } from "./upload.ts";`, limit: 9450 },
+  "createClient and an endpoint": { code: `export { createClient } from "./index.ts"; export { endpoint } from "./endpoint.ts";`, limit: 11700 },
   "one check": { code: `export { string } from "./check.ts";`, limit: 500 },
   "nothing": { code: `import "./index.ts"; import "./check.ts"; import "./testing.ts"; import "./upload.ts"; import "./endpoint.ts";`, limit: 30 },
 };

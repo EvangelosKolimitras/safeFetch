@@ -1,5 +1,6 @@
 import type { Clock } from "./clock.ts";
 import { responseOf } from "./response.ts";
+import type { Trace } from "./transport.ts";
 
 /** A client keeps no more answers than this: the oldest go first. */
 const MOST = 500;
@@ -19,6 +20,8 @@ export interface FlightState {
   expired?: boolean;
   /** The random part of the wait before the next try. Those who failed together try again together, and share that too. */
   readonly jitter: number;
+  /** How its answer came. A mock's came from nowhere. */
+  readonly trace: Trace | undefined;
 }
 
 /** An answer read to its end, so any number of requests can have it. */

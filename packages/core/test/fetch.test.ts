@@ -160,6 +160,15 @@ describe("no usable answer", () => {
 });
 
 describe("a request that ends early", () => {
+  // Safari's engine does this now and then
+  test("ends also when fetch() doesn't notice", async () => {
+    const stuck = (status: number) => () => Promise.resolve(new Response(new ReadableStream({ pull: () => new Promise(() => {}) }), { status }));
+    for (const fetch of [stuck(200), stuck(404), () => new Promise<Response>(() => {})]) {
+      expect(errorOf(await safeFetch("https://a.b", { fetch, timeout: "20ms", retry: false }))).toMatchObject({ kind: "timeout", limit: "attempt" });
+      expect(errorOf(await safeFetch("https://a.b", { fetch, signal: AbortSignal.timeout(20) }))).toMatchObject({ kind: "timeout", limit: "signal" });
+    }
+  });
+
   test("ran out of time", async () => {
     expect(errorOf(await safeFetch(`${at}/slow`, { timeout: "20ms", retry: false }))).toMatchObject({ kind: "timeout", limit: "attempt" });
     expect(errorOf(await safeFetch(`${at}/slow-body`, { timeout: "50ms", retry: false }))).toMatchObject({ kind: "timeout", limit: "attempt" });

@@ -148,7 +148,7 @@ function carry({ url, method, headers, body, signal, options, moved, bug }: Carr
           const colon = line.indexOf(":");
           if (colon > 0) received.append(line.slice(0, colon), line.slice(colon + 1).trim());
         }
-        resolve(responseOf(xhr.status, received, xhr.response as ArrayBuffer));
+        resolve(Object.defineProperty(responseOf(xhr.status, received, xhr.response as ArrayBuffer), "url", { value: xhr.responseURL }));
       } catch (error) {
         reject(error);
       }

@@ -3,6 +3,7 @@ import type {
   RetryInfo, TimeoutFailure,
 } from "./errors.ts";
 import type { FailureClass, FailureStatus, StatusClass, SuccessStatus } from "./status.ts";
+import type { Trace, Transport } from "./transport.ts";
 
 // Failures by kind and status
 
@@ -108,6 +109,14 @@ export interface Success<Data> {
   readonly code: number;
   /** The answer's headers. Another origin has to expose most of them. */
   readonly headers: ReadonlyHeaders;
+  /**
+   * The version of HTTP it came with, such as `"h3"`. Only browsers say it,
+   * and of another origin only if it sends `Timing-Allow-Origin`; otherwise,
+   * and for an answer from a cache, it is `undefined`. With
+   * `as: "response"` it is there once you have read the body, and a stream's
+   * messages don't have it.
+   */
+  readonly transport: Transport | undefined;
 }
 
 // TypeScript can't work out that `out` is true here, so it has to be told. The
@@ -150,8 +159,9 @@ export type Result<Data, Errors = {}, Kinds extends FailureKind = FailureKind> =
 export type AnyError = RequestError & { readonly data?: unknown };
 
 /** The runtime's part of {@link Success}. */
-export function success(data: unknown, status: SuccessStatus | "other", code: number, headers: ReadonlyHeaders): Success<unknown> {
-  return { ok: true, data, status, code, headers } satisfies Omit<Success<unknown>, typeof RESULT> as Success<unknown>;
+export function success(data: unknown, status: SuccessStatus | "other", code: number, headers: ReadonlyHeaders, trace?: Trace): Success<unknown> {
+  // Looked up when asked for: a body nobody has read yet comes later
+  return { ok: true, data, status, code, headers, get transport() { return trace?.transport; } } satisfies Omit<Success<unknown>, typeof RESULT> as Success<unknown>;
 }
 
 /** The runtime's part of {@link Failure}. */

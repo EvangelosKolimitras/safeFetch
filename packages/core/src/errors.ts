@@ -3,6 +3,7 @@ import type { Challenge } from "./challenge.ts";
 import type { FailureClass, FailureStatus, StatusClass, StatusName } from "./status.ts";
 import type { HttpMethod } from "./method.ts";
 import type { HeaderName } from "./tables/headers.ts";
+import type { Transport } from "./transport.ts";
 import type { Wrong } from "./wrong.ts";
 
 /** What was sent, safe to log: the values in the URL's query are taken out. */
@@ -129,6 +130,12 @@ interface HttpInfo extends FailureInfo {
   readonly kind: "http";
   /** The answer's headers. Another origin has to expose most of them. */
   readonly headers: ReadonlyHeaders;
+  /**
+   * The version of HTTP it came with, such as `"h3"`. Only browsers say it,
+   * and of another origin only if it sends `Timing-Allow-Origin`; otherwise,
+   * and for an answer from a cache, it is `undefined`.
+   */
+  readonly transport: Transport | undefined;
   /** The answer's text; empty if it broke off. */
   readonly body: string;
 }

@@ -13,6 +13,7 @@
     "docs": "bun scripts/docs.ts",
     "check:docs": "bun scripts/docs.ts --check",
     "check:tables": "bun scripts/tables.ts --check",
+    "check:browsers": "bun packages/core/test/browser/run.ts",
     "check:size": "bun scripts/size.ts",
     "check:type-speed": "bun scripts/type-speed.ts",
     "check:package": "bun scripts/package.ts",
@@ -24,6 +25,7 @@
     "deno": "2.9.10",
     "oxlint": "1.100.0",
     "oxlint-tsgolint": "7.1.2000",
+    "playwright-core": "1.66.0",
     "typescript": "7.1.2"
   }
 }

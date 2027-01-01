@@ -63,6 +63,25 @@ What can't work doesn't compile: a body with a `GET`, a `QUERY` without one, `js
 
 A success also has its `status`, `code` and `headers`.
 
+## How it came
+
+`transport` is the version of HTTP an answer came with, on a success and on a failure of the kind `http`:
+
+```ts
+const user = await api.get("/users/:id", { params: { id: 1 } });
+if (user.ok && user.transport?.protocol === "h3") console.log("over QUIC");
+```
+
+Its `protocol` is `"http/1.1"`, `"h2"` or `"h3"` (or one of the rare `"http/0.9"`, `"http/1.0"` and `"h2c"`), `over` is `"tcp"` or `"quic"`, and `encrypted` says whether the connection is. It is for measuring, not for deciding: `transport` is `undefined` whenever the browser doesn't say, and safeFetch never guesses. That is so
+
+- outside a browser: Node, Bun and Deno don't tell
+- for another origin that doesn't send `Timing-Allow-Origin`
+- for an answer from a cache, yours or the browser's, if the browser says that it was one
+- before the answer is complete: with `as: "response"` it is there once you have read the body, and a stream's messages don't have it
+- when the same request was on its way twice, and the two came in different ways
+
+`fetch()` can't choose the version, and tells nothing about the certificate.
+
 ## Retries and time limits
 
 A request is sent again up to 2 times when there is no answer, or a 408, 429, 502, 503 or 504. It waits as long as `Retry-After` says, up to 30 seconds. `POST` and `PATCH` could do their work twice, so they need `retry` and an `idempotencyKey`. `timeout` is for each try, and `totalTimeout` for all of them.

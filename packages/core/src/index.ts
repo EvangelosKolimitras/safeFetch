@@ -22,6 +22,7 @@ export type {
   ParseFailure, ReadonlyHeaders, RetryInfo, SentRequest, TimeoutFailure,
 } from "./errors.ts";
 export type { BasicChallenge, BearerChallenge, Challenge, DigestChallenge, OtherChallenge } from "./challenge.ts";
+export type { ClearHttp2Transport, Http1Transport, Http2Transport, Http3Transport, HttpVersion, Transport } from "./transport.ts";
 export type { Duration } from "./duration.ts";
 export type { BodylessMethod, HttpMethod, IdempotentMethod, SafeMethod } from "./method.ts";
 export type { Schema, SchemaData, SchemaIssue, SchemaResult, StandardSchema } from "./schema.ts";
