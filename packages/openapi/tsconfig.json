@@ -9,7 +9,7 @@
     "lib": ["ES2024"],
     "types": ["bun"],
     // For Bun, which runs the tests on the sources
-    "paths": { "safefetch": ["../core/src/index.ts"], "safefetch/*": ["../core/src/*.ts"] },
+    "paths": { "@osofos/safefetch": ["../core/src/index.ts"], "@osofos/safefetch/*": ["../core/src/*.ts"] },
     "tsBuildInfoFile": "../../node_modules/.cache/openapi.tsbuildinfo"
   },
   "include": ["src"]

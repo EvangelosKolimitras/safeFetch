@@ -3,7 +3,7 @@
 A client knows where an API is, what goes with every request, and what its errors look like.
 
 ```ts
-import { createClient, idempotencyKey } from "safefetch";
+import { createClient, idempotencyKey } from "@osofos/safefetch";
 
 const api = createClient({
   baseUrl: "https://api.example.com/v1",
@@ -76,8 +76,8 @@ Parameters are encoded, and can't lead to another path. A client only sends requ
 `bearer()`, `basic()` and `custom()` put credentials on each request. When the server answers 401, `refresh` gets a new token and the request is sent again, once. However many requests need it, there is one refresh, and all of them wait for it.
 
 ```ts
-import { bearer, createClient, safeFetch } from "safefetch";
-import { object, string } from "safefetch/check";
+import { bearer, createClient, safeFetch } from "@osofos/safefetch";
+import { object, string } from "@osofos/safefetch/check";
 
 const auth = bearer({
   refresh: async () => {

@@ -36,7 +36,7 @@ export interface MockControl {
   readonly bug: (error: Error) => void;
 }
 
-/** What answers in place of `fetch()` in a test: `mockFetch()` from `safefetch/testing` makes one. */
+/** What answers in place of `fetch()` in a test: `mockFetch()` from `@osofos/safefetch/testing` makes one. */
 export interface Mock {
   /** Where relative URLs belong when there is no page. */
   readonly origin: string;
@@ -67,7 +67,7 @@ export interface Carried {
   readonly bug: (error: unknown) => void;
 }
 
-/** Sends a body and says how far it is, which `fetch()` can't: `withProgress()` from `safefetch/upload` makes one. */
+/** Sends a body and says how far it is, which `fetch()` can't: `withProgress()` from `@osofos/safefetch/upload` makes one. */
 export interface Carrier {
   /** @internal */
   readonly carry: (sent: Carried) => Promise<Response>;

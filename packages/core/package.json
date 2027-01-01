@@ -1,7 +1,6 @@
 {
-  "name": "safefetch",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@osofos/safefetch",
+  "version": "0.1.0",
   "description": "fetch() where every way a request can fail is a typed value you have to handle",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/EvangelosKolimitras/safeFetch.git", "directory": "packages/core" },
@@ -14,7 +13,7 @@
     "./upload": { "types": "./dist/upload.d.ts", "default": "./dist/upload.js" },
     "./testing": { "types": "./dist/testing.d.ts", "default": "./dist/testing.js" }
   },
-  "bin": { "safefetch": "./dist/cli/index.js" },
+  "bin": { "safefetch": "dist/cli/index.js" },
   "files": ["dist"],
   "engines": { "node": ">=22" }
 }

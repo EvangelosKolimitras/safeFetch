@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** `npx safefetch init`: sets up the lint rules, and checks what the types need. */
+/** `npx @osofos/safefetch init`: sets up the lint rules, and checks what the types need. */
 import { init } from "./init.ts";
 
 const [command, ...rest] = process.argv.slice(2);

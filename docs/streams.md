@@ -42,7 +42,7 @@ const report = await api.get("/report", { as: "blob", timeout: false, onDownload
 `total` is `undefined` when the server doesn't say how much there is, or packs the answer. `fetch()` can't say how far an upload is, so those are in an entry of their own, for browsers only:
 
 ```ts
-import { upload, withProgress } from "safefetch/upload";
+import { upload, withProgress } from "@osofos/safefetch/upload";
 
 const sent = await upload("/api/photos", { body: file, onUpload: ({ loaded, total }) => console.log(loaded, total) });
 const same = await api.post("/photos", { body: file, fetch: withProgress(({ loaded }) => console.log(loaded)) });

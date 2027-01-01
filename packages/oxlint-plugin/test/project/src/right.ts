@@ -1,4 +1,4 @@
-import { type RequestError } from "safefetch";
+import { type RequestError } from "@osofos/safefetch";
 import { api, findUser, loadUser } from "@/api";
 
 declare function show(text: string): void;

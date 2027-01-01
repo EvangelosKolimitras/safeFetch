@@ -1,6 +1,6 @@
 {
-  "name": "@safefetch/core",
-  "version": "0.0.0",
+  "name": "@osofos/safefetch",
+  "version": "0.1.0",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",

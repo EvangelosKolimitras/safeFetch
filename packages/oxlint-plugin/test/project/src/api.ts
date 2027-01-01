@@ -1,6 +1,6 @@
-import { createClient } from "safefetch";
-import { array, number, object, string } from "safefetch/check";
-import { endpoint } from "safefetch/endpoint";
+import { createClient } from "@osofos/safefetch";
+import { array, number, object, string } from "@osofos/safefetch/check";
+import { endpoint } from "@osofos/safefetch/endpoint";
 
 export const User = object({ id: number, name: string });
 export const api = createClient({ baseUrl: "https://api.example.com/v1", errors: { 422: object({ fields: array(string) }) } });

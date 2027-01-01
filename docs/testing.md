@@ -3,7 +3,7 @@
 Give a client `mockFetch()` in place of `fetch()`. Each way a request can fail is then one line, and no server is needed:
 
 ```ts
-import { mockFetch } from "safefetch/testing";
+import { mockFetch } from "@osofos/safefetch/testing";
 
 const mock = mockFetch();
 const api = createClient({ baseUrl: "/api", fetch: mock });

@@ -3,8 +3,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, relative, resolve } from "node:path";
 
-const PRESET = "./node_modules/oxlint-plugin-safefetch/recommended.json";
-const PACKAGES = ["oxlint", "oxlint-tsgolint", "oxlint-plugin-safefetch"];
+const PRESET = "./node_modules/@osofos/oxlint-plugin-safefetch/recommended.json";
+const PACKAGES = ["oxlint", "oxlint-tsgolint", "@osofos/oxlint-plugin-safefetch"];
 const INSTALL = { "bun.lock": "bun add -d", "bun.lockb": "bun add -d", "pnpm-lock.yaml": "pnpm add -D", "yarn.lock": "yarn add -D", "package-lock.json": "npm install -D" };
 
 /** What {@link init} did, and what is left to do. */
@@ -42,7 +42,7 @@ function lint(folder: string): Step {
   const byHand = `add this to it:\n    "extends": ["${PRESET}"]`;
   if (existsSync(resolve(folder, ".oxlintrc.jsonc"))) return holds(folder, ".oxlintrc.jsonc", byHand);
   if (existsSync(resolve(folder, "oxlint.config.ts"))) {
-    return holds(folder, "oxlint.config.ts", `add this to it:\n    import safefetch from "oxlint-plugin-safefetch/recommended.json" with { type: "json" };\n    export default defineConfig({ extends: [safefetch] });`);
+    return holds(folder, "oxlint.config.ts", `add this to it:\n    import safefetch from "@osofos/oxlint-plugin-safefetch/recommended.json" with { type: "json" };\n    export default defineConfig({ extends: [safefetch] });`);
   }
   if (!existsSync(path)) {
     writeFileSync(path, `${JSON.stringify({ $schema: "./node_modules/oxlint/configuration_schema.json", extends: [PRESET] }, null, 2)}\n`);
@@ -61,7 +61,7 @@ function lint(folder: string): Step {
 
 /** A configuration only its owner can change. */
 function holds(folder: string, name: string, how: string): Step {
-  return readFileSync(resolve(folder, name), "utf8").includes("oxlint-plugin-safefetch") ? did(`${name} has safeFetch's rules`) : todo(`${name} needs safeFetch's rules: ${how}`);
+  return readFileSync(resolve(folder, name), "utf8").includes("@osofos/oxlint-plugin-safefetch") ? did(`${name} has safeFetch's rules`) : todo(`${name} needs safeFetch's rules: ${how}`);
 }
 
 /** Without `strict`, TypeScript lets a failure through as if it were data. */

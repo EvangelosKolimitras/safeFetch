@@ -6,13 +6,13 @@ Every export, by where it is imported from. To learn how to use them, start with
 
 | Import | What for |
 |---|---|
-| [`safefetch`](#safefetch) | [`safeFetch`](#safefetch-1) [`createClient`](#createclient) [`basic`](#basic) [`bearer`](#bearer) [`custom`](#custom) [`secret`](#secret) [`idempotencyKey`](#idempotencykey) [`isClientError`](#isclienterror) [`isFailureStatus`](#isfailurestatus) [`isHttpStatus`](#ishttpstatus) [`isRedirect`](#isredirect) [`isServerError`](#isservererror) [`isSuccess`](#issuccess) [`statusName`](#statusname) |
-| [`safefetch/check`](#safefetchcheck) | [`string`](#string) [`number`](#number) [`boolean`](#boolean) [`unknown`](#unknown) [`never`](#never) [`literal`](#literal) [`array`](#array) [`object`](#object) [`record`](#record) [`optional`](#optional) [`nullable`](#nullable) [`union`](#union) [`lazy`](#lazy) [`is`](#is) [`brand`](#brand) |
-| [`safefetch/endpoint`](#safefetchendpoint) | [`inputOf`](#inputof) [`endpoint`](#endpoint) |
-| [`safefetch/upload`](#safefetchupload) | [`upload`](#upload) [`withProgress`](#withprogress) |
-| [`safefetch/testing`](#safefetchtesting) | [`mockFetch`](#mockfetch) |
+| [`@osofos/safefetch`](#osofossafefetch) | [`safeFetch`](#safefetch) [`createClient`](#createclient) [`basic`](#basic) [`bearer`](#bearer) [`custom`](#custom) [`secret`](#secret) [`idempotencyKey`](#idempotencykey) [`isClientError`](#isclienterror) [`isFailureStatus`](#isfailurestatus) [`isHttpStatus`](#ishttpstatus) [`isRedirect`](#isredirect) [`isServerError`](#isservererror) [`isSuccess`](#issuccess) [`statusName`](#statusname) |
+| [`@osofos/safefetch/check`](#osofossafefetchcheck) | [`string`](#string) [`number`](#number) [`boolean`](#boolean) [`unknown`](#unknown) [`never`](#never) [`literal`](#literal) [`array`](#array) [`object`](#object) [`record`](#record) [`optional`](#optional) [`nullable`](#nullable) [`union`](#union) [`lazy`](#lazy) [`is`](#is) [`brand`](#brand) |
+| [`@osofos/safefetch/endpoint`](#osofossafefetchendpoint) | [`inputOf`](#inputof) [`endpoint`](#endpoint) |
+| [`@osofos/safefetch/upload`](#osofossafefetchupload) | [`upload`](#upload) [`withProgress`](#withprogress) |
+| [`@osofos/safefetch/testing`](#osofossafefetchtesting) | [`mockFetch`](#mockfetch) |
 
-## safefetch
+## @osofos/safefetch
 
 `fetch()` where every way a request can fail is a typed value you have to
 handle.
@@ -27,8 +27,8 @@ schema makes it reject.
 - `options`: What to send, how to read the answer, and what the server says when it fails
 
 ```ts
-import { safeFetch } from "safefetch";
-import { number, object, string } from "safefetch/check";
+import { safeFetch } from "@osofos/safefetch";
+import { number, object, string } from "@osofos/safefetch/check";
 
 const User = object({ id: number, name: string });
 
@@ -44,8 +44,8 @@ its errors look like. Every request has the client's options, unless it
 says something else.
 
 ```ts
-import { createClient } from "safefetch";
-import { array, number, object, string } from "safefetch/check";
+import { createClient } from "@osofos/safefetch";
+import { array, number, object, string } from "@osofos/safefetch/check";
 
 const api = createClient({
   baseUrl: "https://api.example.com/v1",
@@ -76,8 +76,8 @@ need it, there is one refresh at a time, and all of them wait for it.
 wait for the refresh. Use `safeFetch`, or say `auth: false`.
 
 ```ts
-import { bearer, createClient, safeFetch } from "safefetch";
-import { object, string } from "safefetch/check";
+import { bearer, createClient, safeFetch } from "@osofos/safefetch";
+import { object, string } from "@osofos/safefetch/check";
 
 const auth = bearer({
   refresh: async () => {
@@ -363,7 +363,7 @@ What a [`Carrier`](#carrier) sends.
 
 ### `Carrier`
 
-Sends a body and says how far it is, which `fetch()` can't: `withProgress()` from `safefetch/upload` makes one.
+Sends a body and says how far it is, which `fetch()` can't: `withProgress()` from `@osofos/safefetch/upload` makes one.
 
 ### `Fetcher`
 
@@ -388,7 +388,7 @@ reject.
 
 ### `Mock`
 
-What answers in place of `fetch()` in a test: `mockFetch()` from `safefetch/testing` makes one.
+What answers in place of `fetch()` in a test: `mockFetch()` from `@osofos/safefetch/testing` makes one.
 
 | Name | Type | |
 |---|---|---|
@@ -615,7 +615,7 @@ Has all of `cache`, `credentials`, `integrity`, `keepalive`, `priority`, `referr
 | `retry` | `number \| false` | How many times to send the request again when no answer comes, or a 408, 429, 502, 503 or 504. 2 when left out, and never for a method that could do its work twice: `POST` and `PATCH` need an `idempotencyKey` for it. |
 | `idempotencyKey` | `IdempotencyKey` | Sent as `Idempotency-Key`, so a server that gets the request twice does it once. From `idempotencyKey()`. |
 | `auth` | `Auth \| false` | Who sends the request: from `bearer()`, `basic()` or `custom()`. A client's goes only to its `baseUrl`; `false` sends a request without it. |
-| `onDownload` | `(progress: Progress) => void` | Called as the answer arrives, once with nothing and then with each part of it. Only for an answer that is a success. One that is asked for with this is never shared or cached. For uploads there is `safefetch/upload`. |
+| `onDownload` | `(progress: Progress) => void` | Called as the answer arrives, once with nothing and then with each part of it. Only for an answer that is a success. One that is asked for with this is never shared or cached. For uploads there is `@osofos/safefetch/upload`. |
 | `dedupe` | `boolean` | Send a `GET` or `QUERY` once when several are the same at the same time, headers and all. For a client and its requests. |
 | `cacheFor` | `Duration \| false` | Answer a `GET` or `QUERY` from memory when the same one, headers and all, was answered no longer ago than this. It shares requests too, as `dedupe` does. For a client and its requests. |
 | `insecure` | `boolean` | Let `http://` go to other machines, where anyone on the way can read and change it. |
@@ -1000,7 +1000,7 @@ type SafeMethod = With<"safe">;
 
 ### `Schema`
 
-What tells whether data from outside is a `T`: a check from `safefetch/check`, a type predicate, or any Standard Schema.
+What tells whether data from outside is a `T`: a check from `@osofos/safefetch/check`, a type predicate, or any Standard Schema.
 
 ```ts nocheck
 type Schema<T> = ((value: unknown) => value is T) | StandardSchema<T>;
@@ -1145,7 +1145,7 @@ Headers a client can send.
 
 Headers only servers send.
 
-## safefetch/check
+## @osofos/safefetch/check
 
 Checks for data from outside, without a dependency. Each says what a value
 has to be, and its type follows from that, so the two can't disagree. They
@@ -1349,10 +1349,10 @@ A `T` that went through the check named `Name`: no other `T` can take its place.
 type Branded<T, Name extends string> = T & { readonly [BRAND]: { readonly [N in Name]: true } };
 ```
 
-## safefetch/endpoint
+## @osofos/safefetch/endpoint
 
 Requests described once and sent from anywhere: what each takes, what it
-answers, and what its errors look like. `safefetch-openapi` writes them
+answers, and what its errors look like. `@osofos/safefetch-openapi` writes them
 from an OpenAPI document, and you can write them by hand.
 
 ### `inputOf()`
@@ -1435,7 +1435,7 @@ A request that is described, from [`endpoint`](#endpoint): call it with a client
 |---|---|---|
 | `route` | `R` | Its method and path, such as for a mock: `mock.on(getUser.route)`. |
 
-## safefetch/upload
+## @osofos/safefetch/upload
 
 Uploads that say how far they are. `fetch()` can't tell, so these go through
 `XMLHttpRequest`, and only work in a browser. Everything else is as with
@@ -1452,7 +1452,7 @@ To another origin, the browser first asks with an `OPTIONS` request, even
 for a body it would send without asking otherwise.
 
 ```ts
-import { upload } from "safefetch/upload";
+import { upload } from "@osofos/safefetch/upload";
 
 const sent = await upload("/api/photos/:id", {
   method: "PUT",
@@ -1471,7 +1471,7 @@ The time runs out when nothing has moved for 30 seconds. If the client or
 the request has a `timeout`, that is the longest one try may take.
 
 ```ts
-import { withProgress } from "safefetch/upload";
+import { withProgress } from "@osofos/safefetch/upload";
 
 const sent = await api.post("/photos", {
   body: file,
@@ -1502,7 +1502,7 @@ type GivenUpload = Omit<UploadOptions, "schema" | "errors"> & { readonly schema?
 
 Also exports [`Carrier`](#carrier), [`Progress`](#progress).
 
-## safefetch/testing
+## @osofos/safefetch/testing
 
 Answers for tests, without a network. Each way a request can fail is one
 line to set up, so each branch of a `match()` can be tested.

@@ -8,7 +8,7 @@
  *
  * @example
  * ```ts
- * import { array, literal, number, object, optional, string, type Infer } from "safefetch/check";
+ * import { array, literal, number, object, optional, string, type Infer } from "@osofos/safefetch/check";
  *
  * const User = object({
  *   id: number,

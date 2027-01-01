@@ -209,7 +209,7 @@ export class Writer {
     };
     const common = [
       ...group("params", params), ...group("search", search, " | undefined"), ...group("headers", headers, " | undefined"),
-      ...(key === "required" ? [`readonly idempotencyKey: import("safefetch").IdempotencyKey;`] : []),
+      ...(key === "required" ? [`readonly idempotencyKey: import("@osofos/safefetch").IdempotencyKey;`] : []),
     ];
     const mark = bodyOptional ? "?" : "";
     const sent = bodies.map((body) => `readonly ${body.as}${mark}: ${body.shape === undefined ? body.type ?? "BodyInit" : this.#type(body.shape)};`);

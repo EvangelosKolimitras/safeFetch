@@ -63,7 +63,7 @@ export interface SendOptions extends Pick<RequestInit, "cache" | "credentials" |
   /**
    * Called as the answer arrives, once with nothing and then with each part of
    * it. Only for an answer that is a success. One that is asked for with this
-   * is never shared or cached. For uploads there is `safefetch/upload`.
+   * is never shared or cached. For uploads there is `@osofos/safefetch/upload`.
    */
   readonly onDownload?: (progress: Progress) => void;
   /** Send a `GET` or `QUERY` once when several are the same at the same time, headers and all. For a client and its requests. */

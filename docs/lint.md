@@ -3,7 +3,7 @@
 The types make sure a `match()` covers every failure. They can't see a result that nobody looks at, so there are rules for [oxlint](https://oxc.rs/docs/guide/usage/linter):
 
 ```sh
-npx safefetch init
+npx @osofos/safefetch init
 ```
 
 This adds the rules to `.oxlintrc.json`, says what to install, and checks that TypeScript is `strict`, which safeFetch's types need.

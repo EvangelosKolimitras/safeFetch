@@ -89,7 +89,7 @@ export function generate(options: GenerateOptions): Generated {
     if (problems.length + schemas.problems.length > 0) return failed([...problems, ...schemas.problems]);
 
     const body = new Writer(schemas, called, brands).write(endpoints).join("\n").replaceAll(/ +$/gm, "");
-    return { code: `${head(documents, root)}${/\bc\./.test(body) ? `import * as c from "safefetch/check";\n` : ""}import { endpoint${body.includes("inputOf<") ? ", inputOf" : ""} } from "safefetch/endpoint";\n\n${body}`, problems: [], notes, endpoints: endpoints.length };
+    return { code: `${head(documents, root)}${/\bc\./.test(body) ? `import * as c from "@osofos/safefetch/check";\n` : ""}import { endpoint${body.includes("inputOf<") ? ", inputOf" : ""} } from "@osofos/safefetch/endpoint";\n\n${body}`, problems: [], notes, endpoints: endpoints.length };
   } catch (error) {
     if (!(error instanceof Problem)) throw error;
     return failed([error]);
@@ -115,5 +115,5 @@ function head(documents: Documents, root: Node): string {
     `Requests of ${[text("info", "title"), text("info", "version")].filter((one) => one !== "").join(" ") || "this API"}, for a client from \`createClient()\`.`,
     ...(servers.length === 0 ? [] : [`Its \`baseUrl\`: ${servers.join(", ")}`]),
   ];
-  return `// Written by safefetch-openapi from ${basename(documents.main).replaceAll(/[\n\r\u2028\u2029]/g, " ")}. Don't edit it: your changes would be lost.\n\n${comment({ text: about.join("\n\n") })}`;
+  return `// Written by @osofos/safefetch-openapi from ${basename(documents.main).replaceAll(/[\n\r\u2028\u2029]/g, " ")}. Don't edit it: your changes would be lost.\n\n${comment({ text: about.join("\n\n") })}`;
 }

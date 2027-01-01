@@ -1,8 +1,8 @@
 /** What the samples in the docs use without saying where it comes from: `samples.ts` adds an import for each such name. */
-import { createClient, type RequestError, type Result } from "safefetch";
-import { array, number, object, string, type Infer } from "safefetch/check";
-import { endpoint, inputOf } from "safefetch/endpoint";
-import { mockFetch } from "safefetch/testing";
+import { createClient, type RequestError, type Result } from "@osofos/safefetch";
+import { array, number, object, string, type Infer } from "@osofos/safefetch/check";
+import { endpoint, inputOf } from "@osofos/safefetch/endpoint";
+import { mockFetch } from "@osofos/safefetch/testing";
 
 export const User = object({ id: number, name: string });
 export type User = Infer<typeof User>;

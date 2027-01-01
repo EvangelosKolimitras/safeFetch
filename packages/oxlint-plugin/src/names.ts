@@ -1,5 +1,5 @@
 /** The package whose results have to be handled. */
-export const PACKAGE = "safefetch";
+export const PACKAGE = "@osofos/safefetch";
 /** Uploads and endpoints have entries of their own. */
 export const isPackage = (source: string): boolean => source === PACKAGE || source === `${PACKAGE}/upload` || source === `${PACKAGE}/endpoint`;
 

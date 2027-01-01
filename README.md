@@ -3,8 +3,8 @@
 `fetch()` where every way a request can fail is a typed value you have to handle.
 
 ```ts
-import { createClient } from "safefetch";
-import { array, number, object, string } from "safefetch/check";
+import { createClient } from "@osofos/safefetch";
+import { array, number, object, string } from "@osofos/safefetch/check";
 
 const User = object({ id: number, name: string });
 const Invalid = object({ fields: array(string) });
@@ -30,7 +30,12 @@ return user.data.name;
 
 It has no dependencies, and runs in browsers, Node 22 and later, and Bun.
 
-> **Not published yet.** The name on npm isn't decided: `safefetch` stands for it here.
+```sh
+npm install @osofos/safefetch
+npx @osofos/safefetch init
+```
+
+The second line sets up the [lint rules](docs/lint.md) that find a result nobody looks at. It is optional.
 
 ## A recipe for each failure
 
@@ -107,8 +112,8 @@ async function search(name: string): Promise<void> {
 `bearer()` gets a new token by itself when the server refuses the old one. `auth` is what is left when it can't. That is the same for every request, so do it in one place:
 
 ```ts
-import { bearer, createClient, safeFetch } from "safefetch";
-import { object, string } from "safefetch/check";
+import { bearer, createClient, safeFetch } from "@osofos/safefetch";
+import { object, string } from "@osofos/safefetch/check";
 
 const Session = object({ token: string });
 const auth = bearer({
@@ -219,7 +224,7 @@ A client also refuses to go [anywhere else](docs/requests.md#safe-by-default) th
 `error` is a union that is told apart by `kind`, so a `switch` works as well. TypeScript complains when a kind is missing. The recipes above use this for what they don't name themselves:
 
 ```ts
-import type { RequestError } from "safefetch";
+import type { RequestError } from "@osofos/safefetch";
 
 export function messageFor(error: RequestError): string {
   switch (error.kind) {

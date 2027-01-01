@@ -1,6 +1,6 @@
 /** Everything this app asks its server, and what the answers are. */
-import { bearer, createClient, idempotencyKey, safeFetch, type Fetcher, type Hooks } from "safefetch";
-import { array, boolean, brand, number, object, string, type Infer } from "safefetch/check";
+import { bearer, createClient, idempotencyKey, safeFetch, type Fetcher, type Hooks } from "@osofos/safefetch";
+import { array, boolean, brand, number, object, string, type Infer } from "@osofos/safefetch/check";
 
 export const Task = object({ id: brand(number, "TaskId"), title: string, isDone: boolean });
 export type Task = Infer<typeof Task>;

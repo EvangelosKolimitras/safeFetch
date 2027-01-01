@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** `npx safefetch-openapi api.yaml -o src/api.gen.ts` */
+/** `npx @osofos/safefetch-openapi api.yaml -o src/api.gen.ts` */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { generate } from "./index.ts";

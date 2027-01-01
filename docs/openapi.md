@@ -3,13 +3,13 @@
 If your API has an OpenAPI 3.0 or 3.1 document, you don't have to write any of this:
 
 ```sh
-npx safefetch-openapi api.yaml -o src/api.gen.ts
+npx @osofos/safefetch-openapi api.yaml -o src/api.gen.ts
 ```
 
 This writes one function for each operation. Each knows what it takes, checks what comes back, and has the shapes of its errors:
 
 ```ts
-import { createClient } from "safefetch";
+import { createClient } from "@osofos/safefetch";
 import { createUser, getUser } from "./api.gen.ts";
 
 const api = createClient({ baseUrl: "https://api.example.com/v1" });
@@ -33,7 +33,7 @@ if (!made.ok) return made.match({ 422: (e) => e.data.fields.join(", "), _: (e) =
 You can write endpoints without a document too:
 
 ```ts
-import { endpoint, inputOf } from "safefetch/endpoint";
+import { endpoint, inputOf } from "@osofos/safefetch/endpoint";
 
 export const createUser = endpoint("POST /users", {
   input: inputOf<{ readonly json: { readonly name: string } }>(),

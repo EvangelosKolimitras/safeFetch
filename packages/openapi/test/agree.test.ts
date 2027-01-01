@@ -154,7 +154,7 @@ test("the check, the type and the schema agree", async () => {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   // Before anything is imported: Bun finds safeFetch's sources with it too
-  writeFileSync(`${dir}tsconfig.json`, JSON.stringify({ extends: "../../tsconfig.base.json", compilerOptions: { noEmit: true, noUnusedLocals: false, lib: ["ES2024", "DOM", "DOM.Iterable"], paths: { "safefetch/*": ["../../packages/core/src/*.ts"] } }, include: ["*.ts"] }));
+  writeFileSync(`${dir}tsconfig.json`, JSON.stringify({ extends: "../../tsconfig.base.json", compilerOptions: { noEmit: true, noUnusedLocals: false, lib: ["ES2024", "DOM", "DOM.Iterable"], paths: { "@osofos/safefetch/*": ["../../packages/core/src/*.ts"] } }, include: ["*.ts"] }));
   const refused = new Map<string, number>(), yes: string[] = [], no: string[] = [];
   let written = 0;
   for (let run = 0; run < RUNS; run++) {

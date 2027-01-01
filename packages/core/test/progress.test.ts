@@ -30,7 +30,7 @@ const server = Bun.serve({
 });
 const at = (path: string): string => `${server.url.origin}${path}`;
 
-/** As much of the browser's as `safefetch/upload` uses. */
+/** As much of the browser's as `@osofos/safefetch/upload` uses. */
 class FakeXhr extends EventTarget {
   /** Between one piece and the next, in ms; never the next when it is `Infinity`. */
   static pause = 0;

@@ -1,5 +1,5 @@
-import { safeFetch, type Client, type RequestError } from "safefetch";
-import { withProgress, upload } from "safefetch/upload";
+import { safeFetch, type Client, type RequestError } from "@osofos/safefetch";
+import { withProgress, upload } from "@osofos/safefetch/upload";
 import { api, findUser, loadUser, User } from "@/api";
 import { api as same } from "./api.ts";
 

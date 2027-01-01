@@ -1,9 +1,9 @@
 /** The code written for `files/shop.yaml`, used the way an app does. `bun test -u` doesn't write it: run the command in the first test. */
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { is, type Infer } from "safefetch/check";
-import { createClient, idempotencyKey } from "safefetch";
-import { mockFetch } from "safefetch/testing";
+import { is, type Infer } from "@osofos/safefetch/check";
+import { createClient, idempotencyKey } from "@osofos/safefetch";
+import { mockFetch } from "@osofos/safefetch/testing";
 import { generate } from "../src/index.ts";
 import * as shop from "./files/shop.gen.ts";
 import { assertType, typeOnly, type Equal } from "../../core/test/helpers.ts";

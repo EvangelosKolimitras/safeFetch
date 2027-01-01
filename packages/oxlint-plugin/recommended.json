@@ -1,6 +1,6 @@
 {
   "options": { "typeAware": true },
-  "jsPlugins": [{ "name": "safefetch", "specifier": "oxlint-plugin-safefetch" }],
+  "jsPlugins": [{ "name": "safefetch", "specifier": "@osofos/oxlint-plugin-safefetch" }],
   "rules": {
     "safefetch/must-handle": "error",
     "safefetch/no-raw-fetch": "error",

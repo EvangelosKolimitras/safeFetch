@@ -4,8 +4,8 @@
  *
  * @example
  * ```ts
- * import { createClient } from "safefetch";
- * import { mockFetch } from "safefetch/testing";
+ * import { createClient } from "@osofos/safefetch";
+ * import { mockFetch } from "@osofos/safefetch/testing";
  *
  * const mock = mockFetch();
  * const api = createClient({ baseUrl: "/api", fetch: mock });

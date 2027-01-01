@@ -12,7 +12,7 @@ import { cp, mkdir, realpath, rm, symlink } from "node:fs/promises";
 const root = new URL("..", import.meta.url).pathname;
 const app = `${root}.cache/package-test`;
 const OXLINT_CONFIG = `import { defineConfig } from "oxlint";
-import safefetch from "oxlint-plugin-safefetch/recommended.json" with { type: "json" };
+import safefetch from "@osofos/oxlint-plugin-safefetch/recommended.json" with { type: "json" };
 export default defineConfig({ extends: [safefetch] });
 `;
 
@@ -31,7 +31,7 @@ async function run(what: string, command: readonly string[], cwd: string): Promi
 await run("builds", ["bun", "scripts/build.ts"], root);
 await rm(app, { recursive: true, force: true });
 await mkdir(`${app}/node_modules`, { recursive: true });
-const NAMES = { core: "safefetch", "oxlint-plugin": "oxlint-plugin-safefetch", openapi: "safefetch-openapi" };
+const NAMES = { core: "@osofos/safefetch", "oxlint-plugin": "@osofos/oxlint-plugin-safefetch", openapi: "@osofos/safefetch-openapi" };
 await Promise.all(Object.entries(NAMES).map(async ([folder, name]) => {
   const to = `${app}/packed/${name}`;
   await mkdir(to, { recursive: true });
@@ -52,14 +52,14 @@ async function usesPackages(): Promise<void> {
   await symlink(await realpath(`${root}packages/openapi/node_modules/yaml`), `${app}/node_modules/yaml`);
   await cp(`${root}packages/openapi/test/files`, app, { recursive: true });
   await rm(`${app}/shop.gen.ts`);
-  await run("writes endpoints in Node", ["node", "node_modules/safefetch-openapi/dist/cli.js", "shop.yaml", "-o", "shop.ts", "--brand", "UserId"], app);
+  await run("writes endpoints in Node", ["node", "node_modules/@osofos/safefetch-openapi/dist/cli.js", "shop.yaml", "-o", "shop.ts", "--brand", "UserId"], app);
   if (await Bun.file(`${app}/shop.ts`).text() !== await Bun.file(`${root}packages/openapi/test/files/shop.gen.ts`).text()) throw new Error("The packed generator writes something else than its tests expect");
 
   await Bun.write(`${app}/app.ts`, `
-import { bearer, createClient, safeFetch, type Result } from "safefetch";
-import { mockFetch } from "safefetch/testing";
-import { upload } from "safefetch/upload";
-import { number, object, string, type Infer } from "safefetch/check";
+import { bearer, createClient, safeFetch, type Result } from "@osofos/safefetch";
+import { mockFetch } from "@osofos/safefetch/testing";
+import { upload } from "@osofos/safefetch/upload";
+import { number, object, string, type Infer } from "@osofos/safefetch/check";
 import { listUsers } from "./shop.js";
 
 const User = object({ id: number, name: string });
@@ -200,9 +200,9 @@ async function lints(config: string, text: string | undefined): Promise<void> {
   await cp(`${root}packages/oxlint-plugin/test/project`, project, { recursive: true });
   await Bun.write(`${project}/package.json`, JSON.stringify({ name: "app", type: "module" }));
   await mkdir(`${project}/node_modules/.bin`, { recursive: true });
-  for (const name of ["safefetch", "oxlint-plugin-safefetch"]) await cp(`${app}/node_modules/${name}`, `${project}/node_modules/${name}`, { recursive: true });
+  for (const name of ["@osofos/safefetch", "@osofos/oxlint-plugin-safefetch"]) await cp(`${app}/node_modules/${name}`, `${project}/node_modules/${name}`, { recursive: true });
   for (const name of ["@oxlint", "oxlint", "oxlint-tsgolint", "typescript", ".bin/oxlint", ".bin/tsgolint"]) await symlink(await realpath(`${root}node_modules/${name}`), `${project}/node_modules/${name}`);
-  if (text === undefined) await Promise.all([run("type-checks what is linted", ["bunx", "tsc", "-p", project], root), run("sets up the rules in Node", ["node", "node_modules/safefetch/dist/cli/index.js", "init"], project)]);
+  if (text === undefined) await Promise.all([run("type-checks what is linted", ["bunx", "tsc", "-p", project], root), run("sets up the rules in Node", ["node", "node_modules/@osofos/safefetch/dist/cli/index.js", "init"], project)]);
   else await Bun.write(`${project}/${config}`, text);
 
   const expected: string[] = [];
@@ -227,7 +227,8 @@ async function runsExample(): Promise<void> {
   const example = `${app}/example`;
   await cp(`${root}examples/tasks`, example, { recursive: true, filter: (path) => !path.includes("node_modules") });
   await mkdir(`${example}/node_modules/@types`, { recursive: true });
-  await symlink(`${app}/node_modules/safefetch`, `${example}/node_modules/safefetch`);
+  await mkdir(`${example}/node_modules/@osofos`, { recursive: true });
+  await symlink(`${app}/node_modules/@osofos/safefetch`, `${example}/node_modules/@osofos/safefetch`);
   await symlink(await realpath(`${root}node_modules/@types/bun`), `${example}/node_modules/@types/bun`);
   const base = await Bun.file(`${root}tsconfig.base.json`).json() as { readonly compilerOptions: object };
   await Bun.write(`${example}/tsconfig.json`, JSON.stringify({ compilerOptions: { ...base.compilerOptions, noEmit: true, lib: ["ES2023", "DOM", "DOM.Iterable"], types: ["bun"] }, include: ["src", "test", "server.ts"] }));

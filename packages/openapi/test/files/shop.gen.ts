@@ -1,12 +1,12 @@
-// Written by safefetch-openapi from shop.yaml. Don't edit it: your changes would be lost.
+// Written by @osofos/safefetch-openapi from shop.yaml. Don't edit it: your changes would be lost.
 
 /**
  * Requests of Shop 2.0, for a client from `createClient()`.
  *
  * Its `baseUrl`: https://eu.shop.test/v2
  */
-import * as c from "safefetch/check";
-import { endpoint, inputOf } from "safefetch/endpoint";
+import * as c from "@osofos/safefetch/check";
+import { endpoint, inputOf } from "@osofos/safefetch/endpoint";
 
 /** What someone may do */
 export type Role = "admin" | "member" | (string & {});

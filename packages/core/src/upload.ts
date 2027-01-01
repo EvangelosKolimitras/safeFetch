@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { upload } from "safefetch/upload";
+ * import { upload } from "@osofos/safefetch/upload";
  *
  * const sent = await upload("/api/photos", {
  *   body: file,
@@ -70,7 +70,7 @@ type Sends<Url extends string, O> = Presence<O, "json"> | Presence<O, "body"> ex
  *
  * @example
  * ```ts
- * import { upload } from "safefetch/upload";
+ * import { upload } from "@osofos/safefetch/upload";
  *
  * const sent = await upload("/api/photos/:id", {
  *   method: "PUT",
@@ -97,7 +97,7 @@ export function upload(url: string | URL, { onUpload, ...options }: UploadOption
  *
  * @example
  * ```ts
- * import { withProgress } from "safefetch/upload";
+ * import { withProgress } from "@osofos/safefetch/upload";
  *
  * const sent = await api.post("/photos", {
  *   body: file,

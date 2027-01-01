@@ -4,7 +4,7 @@
  *
  * @example
  * ```json
- * { "extends": ["./node_modules/oxlint-plugin-safefetch/recommended.json"] }
+ * { "extends": ["./node_modules/@osofos/oxlint-plugin-safefetch/recommended.json"] }
  * ```
  *
  * @module

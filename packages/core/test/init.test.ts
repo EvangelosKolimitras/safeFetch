@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { init } from "../cli/init.ts";
 
-const PRESET = "./node_modules/oxlint-plugin-safefetch/recommended.json";
+const PRESET = "./node_modules/@osofos/oxlint-plugin-safefetch/recommended.json";
 const typescript = resolve(import.meta.dir, "../../../node_modules/typescript");
 const made: string[] = [];
 afterAll(() => { for (const folder of made) rmSync(folder, { recursive: true }); });
@@ -44,7 +44,7 @@ describe("the lint rules", () => {
       const { ready, lines } = app.run();
       expect(ready).toBe(false);
       expect(lines.join("\n")).toContain(`✗ ${name} needs safeFetch's rules`);
-      expect(lines.join("\n")).toContain("oxlint-plugin-safefetch/recommended.json");
+      expect(lines.join("\n")).toContain("@osofos/oxlint-plugin-safefetch/recommended.json");
       expect(app.read(name)).toBe(text);
     }
     expect(project({ ".oxlintrc.jsonc": `{ "extends": ["${PRESET}"] } // ours` }).run().ready).toBe(true);
@@ -81,10 +81,10 @@ describe("whether TypeScript is strict", () => {
 });
 
 test("only packages that aren't there have to be installed, with the project's own package manager", () => {
-  const all = JSON.stringify({ devDependencies: { oxlint: "1", "oxlint-tsgolint": "7", "oxlint-plugin-safefetch": "0" } });
+  const all = JSON.stringify({ devDependencies: { oxlint: "1", "oxlint-tsgolint": "7", "@osofos/oxlint-plugin-safefetch": "0" } });
   expect(project({ "package.json": all }).run().lines.join("\n")).not.toContain("install");
   const one = JSON.stringify({ devDependencies: { oxlint: "1" } });
   for (const [lock, command] of Object.entries({ "bun.lock": "bun add -d", "pnpm-lock.yaml": "pnpm add -D", "yarn.lock": "yarn add -D", "package-lock.json": "npm install -D" })) {
-    expect(project({ "package.json": one, [lock]: "" }).run().lines).toContain(`  ${command} oxlint-tsgolint oxlint-plugin-safefetch`);
+    expect(project({ "package.json": one, [lock]: "" }).run().lines).toContain(`  ${command} oxlint-tsgolint @osofos/oxlint-plugin-safefetch`);
   }
 });

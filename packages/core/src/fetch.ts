@@ -11,8 +11,8 @@ import { send } from "./send.ts";
  *
  * @example
  * ```ts
- * import { safeFetch } from "safefetch";
- * import { number, object, string } from "safefetch/check";
+ * import { safeFetch } from "@osofos/safefetch";
+ * import { number, object, string } from "@osofos/safefetch/check";
  *
  * const User = object({ id: number, name: string });
  *

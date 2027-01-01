@@ -4,7 +4,7 @@ import { testerFor } from "./tester.ts";
 
 const tester = testerFor("tsx");
 
-const START = `import { createClient, safeFetch, type Client } from "safefetch";
+const START = `import { createClient, safeFetch, type Client } from "@osofos/safefetch";
 const api = createClient({ baseUrl: "/api" });
 `;
 type Loss = "dropped" | "unasked" | { readonly variable: string };
@@ -125,8 +125,8 @@ tester.run("several results", mustHandle, {
 
 tester.run("what is a client", mustHandle, {
   invalid: [
-    { code: `import * as sf from "safefetch"; sf.safeFetch("/a"); sf.createClient({}).get("/a");`, errors: [{ messageId: "dropped" }, { messageId: "dropped" }] },
-    { code: `import { safeFetch as f, createClient as make } from "safefetch"; f("/a"); const c = make({}); c.get("/a");`, errors: [{ messageId: "dropped" }, { messageId: "dropped" }] },
+    { code: `import * as sf from "@osofos/safefetch"; sf.safeFetch("/a"); sf.createClient({}).get("/a");`, errors: [{ messageId: "dropped" }, { messageId: "dropped" }] },
+    { code: `import { safeFetch as f, createClient as make } from "@osofos/safefetch"; f("/a"); const c = make({}); c.get("/a");`, errors: [{ messageId: "dropped" }, { messageId: "dropped" }] },
     wrong(`function f(client: Client) { client.get("/a"); }`, "dropped"),
     wrong(`function f(client: typeof api) { client.get("/a"); }`, "dropped"),
     wrong(`const { get, post: send } = api; get("/a"); send("/b");`, "dropped", "dropped"),
@@ -178,24 +178,24 @@ tester.run("clients of other files", mustHandle, {
 
 tester.run("uploads", mustHandle, {
   invalid: [
-    { name: "alone", code: `import { upload } from "safefetch/upload"; await upload("/a", { body, onUpload });`, errors: [{ messageId: "dropped" }] },
-    { name: "all of it", code: `import * as up from "safefetch/upload"; const r = await up.upload("/a", { body, onUpload }); if (r.ok) go();`, errors: [{ messageId: "variable" }] },
+    { name: "alone", code: `import { upload } from "@osofos/safefetch/upload"; await upload("/a", { body, onUpload });`, errors: [{ messageId: "dropped" }] },
+    { name: "all of it", code: `import * as up from "@osofos/safefetch/upload"; const r = await up.upload("/a", { body, onUpload }); if (r.ok) go();`, errors: [{ messageId: "variable" }] },
   ],
   valid: [
-    { name: "handled", code: `import { upload } from "safefetch/upload"; const r = await upload("/a", { body, onUpload }); if (!r.ok) show(r.error);` },
+    { name: "handled", code: `import { upload } from "@osofos/safefetch/upload"; const r = await upload("/a", { body, onUpload }); if (!r.ok) show(r.error);` },
     { name: "somebody else's", code: `import { upload } from "./mine"; await upload("/a");` },
   ],
 });
 
 tester.run("endpoints", mustHandle, {
   invalid: [
-    { name: "made here", code: `import { endpoint } from "safefetch/endpoint"; const getUser = endpoint("GET /a"); const r = await getUser(api); if (r.ok) go();`, errors: [{ messageId: "variable", data: { name: "r" } }] },
+    { name: "made here", code: `import { endpoint } from "@osofos/safefetch/endpoint"; const getUser = endpoint("GET /a"); const r = await getUser(api); if (r.ok) go();`, errors: [{ messageId: "variable", data: { name: "r" } }] },
     { ...from(`import { findUsers } from "./api"; await findUsers(api);`), errors: [{ messageId: "dropped" }] },
     { ...from(`import * as users from "./api"; await users.findUsers(api);`), errors: [{ messageId: "dropped" }] },
   ],
   valid: [
     from(`import { findUsers } from "./api"; const r = await findUsers(api); if (!r.ok) show(r.error);`),
     from(`import { findUsers } from "./api"; show(findUsers.route);`),
-    { name: "described, not sent", code: `import { endpoint } from "safefetch/endpoint"; export const getUser = endpoint("GET /a");` },
+    { name: "described, not sent", code: `import { endpoint } from "@osofos/safefetch/endpoint"; export const getUser = endpoint("GET /a");` },
   ],
 });

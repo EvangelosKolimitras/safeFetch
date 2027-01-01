@@ -176,8 +176,8 @@ type ParamsToForget<Path extends string> =
  *
  * @example
  * ```ts
- * import { createClient } from "safefetch";
- * import { array, number, object, string } from "safefetch/check";
+ * import { createClient } from "@osofos/safefetch";
+ * import { array, number, object, string } from "@osofos/safefetch/check";
  *
  * const api = createClient({
  *   baseUrl: "https://api.example.com/v1",

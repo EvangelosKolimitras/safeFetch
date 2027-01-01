@@ -21,7 +21,7 @@ export interface StandardSchema<T> {
   };
 }
 
-/** What tells whether data from outside is a `T`: a check from `safefetch/check`, a type predicate, or any Standard Schema. */
+/** What tells whether data from outside is a `T`: a check from `@osofos/safefetch/check`, a type predicate, or any Standard Schema. */
 export type Schema<T> = ((value: unknown) => value is T) | StandardSchema<T>;
 
 /** `any` and lists of it prove nothing: `unknown` in their place. */

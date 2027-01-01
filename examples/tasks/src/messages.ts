@@ -1,4 +1,4 @@
-import type { RequestError } from "safefetch";
+import type { RequestError } from "@osofos/safefetch";
 
 /** What to tell a person about a failure that needs nothing special. TypeScript complains when a kind is missing. */
 export function messageFor(error: RequestError): string {

@@ -1,13 +1,13 @@
 /**
  * Requests described once and sent from anywhere: what each takes, what it
- * answers, and what its errors look like. `safefetch-openapi` writes them
+ * answers, and what its errors look like. `@osofos/safefetch-openapi` writes them
  * from an OpenAPI document, and you can write them by hand.
  *
  * @example
  * ```ts
- * import { createClient } from "safefetch";
- * import { array, number, object, string } from "safefetch/check";
- * import { endpoint, inputOf } from "safefetch/endpoint";
+ * import { createClient } from "@osofos/safefetch";
+ * import { array, number, object, string } from "@osofos/safefetch/check";
+ * import { endpoint, inputOf } from "@osofos/safefetch/endpoint";
  *
  * const User = object({ id: number, name: string });
  * const getUser = endpoint("GET /users/:id", { schema: User });

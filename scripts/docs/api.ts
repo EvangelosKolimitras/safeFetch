@@ -33,7 +33,7 @@ export async function apiPage(): Promise<{ readonly text: string; readonly missi
     const file = await project.program.getSourceFile(`${root}packages/core/src/${entry}.ts`);
     const module = file && await project.checker.getSymbolAtLocation(file);
     if (file === undefined || module === undefined) throw new Error(`There is no ${entry}.ts`);
-    const name = entry === "index" ? "safefetch" : `safefetch/${entry}`;
+    const name = entry === "index" ? "@osofos/safefetch" : `@osofos/safefetch/${entry}`;
     const exports: Export[] = [], again: string[] = [];
     for (const symbol of await project.checker.getExportsOfModule(module)) {
       const found = await describe(project, symbol);

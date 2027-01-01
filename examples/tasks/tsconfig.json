@@ -6,7 +6,7 @@
     "lib": ["ES2023", "ES2024.String", "DOM", "DOM.Iterable"],
     "types": ["bun"],
     // The library's sources, so that nothing has to be built first
-    "paths": { "safefetch": ["../../packages/core/src/index.ts"], "safefetch/*": ["../../packages/core/src/*.ts"] },
+    "paths": { "@osofos/safefetch": ["../../packages/core/src/index.ts"], "@osofos/safefetch/*": ["../../packages/core/src/*.ts"] },
     "tsBuildInfoFile": "../../node_modules/.cache/example-tasks.tsbuildinfo"
   },
   "include": ["src", "test", "server.ts", "../../packages/core/src"]

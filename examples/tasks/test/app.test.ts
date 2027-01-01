@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import { mockFetch } from "safefetch/testing";
+import { mockFetch } from "@osofos/safefetch/testing";
 import { createApi, type Trouble } from "../src/api.ts";
 import { messageFor } from "../src/messages.ts";
 import { startServer } from "../server.ts";

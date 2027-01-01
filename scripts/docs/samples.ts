@@ -31,7 +31,7 @@ export async function problemsIn(pages: Readonly<Record<string, string>>): Promi
     compilerOptions: {
       noEmit: true, lib: ["ES2023", "ES2024.String", "DOM", "DOM.Iterable"], types: ["node"], typeRoots: ["../../node_modules/@types", "../../node_modules/.bun/node_modules/@types"],
       noImplicitReturns: false, noUnusedLocals: false, noUnusedParameters: false,
-      paths: { safefetch: ["../../packages/core/src/index.ts"], "safefetch/*": ["../../packages/core/src/*.ts"], "safefetch-openapi": ["../../packages/openapi/src/index.ts"] },
+      paths: { "@osofos/safefetch": ["../../packages/core/src/index.ts"], "@osofos/safefetch/*": ["../../packages/core/src/*.ts"], "@osofos/safefetch-openapi": ["../../packages/openapi/src/index.ts"] },
     },
     include: ["*.ts"],
   }));
@@ -54,7 +54,7 @@ async function namesToImport(): Promise<ReadonlyMap<string, string>> {
   const add = (name: string, from: string, isType: boolean): unknown => names.set(name, `import ${isType ? "type " : ""}{ ${name} } from "${from}";`);
   for (const entry of ["index", "check", "endpoint", "upload", "testing"]) {
     const text = await Bun.file(`${root}packages/core/src/${entry}.ts`).text();
-    const from = entry === "index" ? "safefetch" : `safefetch/${entry}`;
+    const from = entry === "index" ? "@osofos/safefetch" : `@osofos/safefetch/${entry}`;
     for (const [, kind = "", name = ""] of text.matchAll(/^export (?:declare )?(const|function|interface|type|class) (\w+)/gm)) add(name, from, /^[it]/.test(kind));
     for (const [, isType, list = ""] of text.matchAll(/^export (type )?\{([^}]*)\}/gm)) for (const name of list.split(",")) add(name.trim().replace(/^type /, ""), from, isType !== undefined || name.includes("type "));
   }

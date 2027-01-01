@@ -178,8 +178,8 @@ export interface TokenSourceOptions {
  *
  * @example
  * ```ts
- * import { bearer, createClient, safeFetch } from "safefetch";
- * import { object, string } from "safefetch/check";
+ * import { bearer, createClient, safeFetch } from "@osofos/safefetch";
+ * import { object, string } from "@osofos/safefetch/check";
  *
  * const auth = bearer({
  *   refresh: async () => {
