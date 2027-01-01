@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import type { Context, Definition, ESTree } from "@oxlint/plugins";
 import { exportOf, packageExport } from "./module.ts";
-import { METHODS, isPackage, STREAMS, type Origin } from "./names.ts";
+import { METHODS, SHORTCUTS, isPackage, STREAMS, type Origin } from "./names.ts";
 import { isFunction, keyOf, returnsOf, unwrap, variableOf, type AnyFunction, type Node } from "./syntax.ts";
 
 /** How far a value is followed back to where it came from. */
@@ -109,6 +109,7 @@ export class Origins {
     if (on.type === "ThisExpression") return this.#field(on, name, depth);
     const origin = this.of(on, depth);
     if (origin === "client") return METHODS.has(name) ? STREAMS.has(name) ? "stream" : "request" : "client";
+    if (origin === "request" && SHORTCUTS.has(name)) return "request";
     if (origin === "package") return packageExport(name);
     if (origin !== null || on.type !== "Identifier") return null;
     const def = variableOf(this.#context.sourceCode, on)?.defs[0];

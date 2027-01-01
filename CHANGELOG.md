@@ -2,6 +2,12 @@
 
 All three packages have the same version. Until 1.0, a new minor version (0.2.0) can break something, and says here what to change.
 
+## Unreleased
+
+- New: `safeFetch.get`, `head`, `post`, `put`, `patch`, `delete` and `query` send a request with that method, and take the options the client's methods take. `safeFetch.post(url, { json })` is `safeFetch(url, { method: "POST", json })`.
+
+Nothing to change.
+
 ## 0.2.0
 
 - New: `transport`, on a success and on an `http` failure, is the version of HTTP an answer came with (`"h3"`, `"h2"`, `"http/1.1"`), where the browser says it. See [how it came](docs/requests.md#how-it-came).

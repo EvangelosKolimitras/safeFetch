@@ -3,9 +3,9 @@ const root = new URL("..", import.meta.url).pathname;
 
 /** Bytes. Raise one only for a feature that is worth it. */
 const BUDGETS: Readonly<Record<string, { readonly code: string; readonly limit: number }>> = {
-  "safeFetch": { code: `export { safeFetch } from "./index.ts";`, limit: 8750 },
+  "safeFetch": { code: `export { safeFetch } from "./index.ts";`, limit: 8850 },
   "createClient": { code: `export { createClient } from "./index.ts";`, limit: 11300 },
-  "safeFetch and checks": { code: `export { safeFetch } from "./index.ts"; export { object, string, number, array } from "./check.ts";`, limit: 9300 },
+  "safeFetch and checks": { code: `export { safeFetch } from "./index.ts"; export { object, string, number, array } from "./check.ts";`, limit: 9400 },
   "createClient and bearer": { code: `export { bearer, createClient } from "./index.ts";`, limit: 11800 },
   "upload": { code: `export { upload } from "./upload.ts";`, limit: 9500 },
   "createClient and an endpoint": { code: `export { createClient } from "./index.ts"; export { endpoint } from "./endpoint.ts";`, limit: 11800 },
