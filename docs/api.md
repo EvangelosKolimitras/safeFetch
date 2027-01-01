@@ -17,11 +17,14 @@ Every export, by where it is imported from. To learn how to use them, start with
 `fetch()` where every way a request can fail is a typed value you have to
 handle.
 
-### `safeFetch()`
+### `safeFetch`
 
 `fetch()` where every way to fail is a value: the promise gives a result to
 check, and never rejects because of the request. Only a bug in your own
 schema makes it reject.
+
+Each method has a shortcut: `safeFetch.get`, `safeFetch.head`, `safeFetch.post`,
+`safeFetch.put`, `safeFetch.patch`, `safeFetch.delete` and `safeFetch.query`.
 
 - `url`: Where to send the request
 - `options`: What to send, how to read the answer, and what the server says when it fails
@@ -35,6 +38,9 @@ const User = object({ id: number, name: string });
 const user = await safeFetch("/api/users/:id", { params: { id: 1 }, schema: User });
 if (user.ok) console.log(user.data.name);
 else console.error(user.match({ 404: () => "No such user", _: (e) => e.message }));
+
+const made = await safeFetch.post("/api/users", { json: { name: "Ada" }, schema: User });
+if (!made.ok) console.error(made.error.message);
 ```
 
 ### `createClient()`

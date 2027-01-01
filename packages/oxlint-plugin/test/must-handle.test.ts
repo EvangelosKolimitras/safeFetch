@@ -18,6 +18,8 @@ tester.run("one result", mustHandle, {
     wrong(`await api.post("/a");`, "dropped"),
     wrong(`api.post("/a");`, "dropped"),
     wrong(`void safeFetch("/a");`, "dropped"),
+    wrong(`safeFetch.get("/a");`, "dropped"),
+    wrong(`const r = await safeFetch.post("/a", { json: 1 });`, r),
     wrong(`(await api.get("/a"))!;`, "dropped"),
     wrong(`cond && await api.get("/a");`, "dropped"),
     wrong(`cond ? await api.get("/a") : await api.get("/b");`, "dropped", "dropped"),
@@ -39,6 +41,7 @@ tester.run("one result", mustHandle, {
   ],
   valid: [
     right(`const r = await api.get("/a"); if (!r.ok) r.match({ _: () => 1 });`),
+    right(`const r = await safeFetch.get("/a"); if (!r.ok) r.match({ _: () => 1 });`),
     right(`const r = await api.get("/a"); if (!r.ok) throw new Error(r.error.message);`),
     right(`const r = await api.get("/a"); r?.match?.(h);`),
     right(`const r = await api.get("/a"); render(r);`),

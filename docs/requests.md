@@ -43,7 +43,7 @@ const can = await api.options("/users", { as: "none" });                        
 const props = await api.request("/files", { method: "PROPFIND", as: "text" });             // any other registered method
 ```
 
-`safeFetch()` does the same without a client: `safeFetch(url, { method: "PUT", json: user })`.
+`safeFetch()` does the same without a client. Each method has a shortcut that takes the same options: `safeFetch.put(url, { json: user })` is `safeFetch(url, { method: "PUT", json: user })`. The shortcuts are `get`, `head`, `post`, `put`, `patch`, `delete` and `query`; `options` and other methods take `method`, as in `safeFetch(url, { method: "OPTIONS" })`.
 
 What can't work doesn't compile: a body with a `GET`, a `QUERY` without one, `json` next to `body`, a path without its `params`, a `schema` for the answer to a `HEAD`.
 
