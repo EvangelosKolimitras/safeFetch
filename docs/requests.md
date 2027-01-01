@@ -78,6 +78,7 @@ Its `protocol` is `"http/1.1"`, `"h2"` or `"h3"` (or one of the rare `"http/0.9"
 - for another origin that doesn't send `Timing-Allow-Origin`
 - for an answer from a cache, yours or the browser's, if the browser says that it was one
 - before the answer is complete: with `as: "response"` it is there once you have read the body, and a stream's messages don't have it
+- often with `as: "none"`, which doesn't wait for the body
 - when the same request was on its way twice, and the two came in different ways
 
 `fetch()` can't choose the version, and tells nothing about the certificate.

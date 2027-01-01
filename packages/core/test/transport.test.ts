@@ -83,6 +83,25 @@ test("what comes a moment late is waited for", async () => {
   expect(one.transport).toMatchObject({ protocol: "h2" });
 });
 
+test("without a body it is waited for longer, but not for long", async () => {
+  hear([entry("h2", { name: "https://a.b/other" })]);
+  const head = new Trace(url, "HEAD"), empty = new Trace(url), full = new Trace(url);
+  empty.answered(new Response(null, { status: 204 }));
+  full.answered(new Response("a"));
+  await full.settle();
+  // What others get doesn't end it
+  setTimeout(() => { hear([entry("h2", { name: "https://a.b/other" })]); }, 10);
+  setTimeout(() => { hear([entry("h2")]); }, 30);
+  expect(full.transport).toBeUndefined();
+  await Promise.all([head.settle(), empty.settle()]);
+  expect([head.transport?.protocol, empty.transport?.protocol]).toEqual(["h2", "h2"]);
+
+  const never = new Trace(`${url}/never`, "HEAD"), start = performance.now();
+  await never.settle();
+  expect(never.transport).toBeUndefined();
+  expect(performance.now() - start).toBeLessThan(1000);
+});
+
 test("outside a browser, and with a mock, there is none", async () => {
   const user = await safeFetch(`${at}/json`), gone = await safeFetch(`${at}/status/404`);
   expect(user.ok && "transport" in user && user.transport).toBeUndefined();

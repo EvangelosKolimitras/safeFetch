@@ -137,7 +137,7 @@ export async function send(given: string | URL, options: FullRequest): Promise<S
   /** Send it, and tell the hooks. */
   const launch = (ask: (state: FlightState) => Promise<Response>): Flight => {
     const info = { request, attempt: attempt + 1 };
-    const state: FlightState = { jitter: Math.random(), trace: mock === undefined ? new Trace(target.url.href) : undefined };
+    const state: FlightState = { jitter: Math.random(), trace: mock === undefined ? new Trace(target.url.href, method) : undefined };
     const tell = <T>(hook: ((info: T) => void) | undefined, what: T): void => {
       try {
         hook?.(what);
@@ -232,8 +232,9 @@ export async function send(given: string | URL, options: FullRequest): Promise<S
       if (!response.ok) return { ...await turnedDown(response, method === "HEAD" ? undefined : errors, broken, clock, state?.trace), ...(state && { jitter: state.jitter }) };
       let data: unknown;
       if (as === "response") data = response;
-      else if (as === "none" || method === "HEAD") discard(response);
-      else {
+      else if (as === "none") discard(response);
+      // Without a body there is nothing to read, and nothing to give back
+      else if (method !== "HEAD") {
         try {
           data = await clock.race(read(onDownload === undefined ? response : counted(response, onDownload, (error) => { if (state !== undefined) state.bug = { error }; }), as));
         } catch (cause) {

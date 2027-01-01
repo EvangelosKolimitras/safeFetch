@@ -49,3 +49,5 @@ const same = await api.post("/photos", { body: file, fetch: withProgress(({ load
 ```
 
 An upload may take as long as it moves, and times out when it stands still for 30 seconds. If you or the client set a `timeout`, that is for all of it.
+
+A server may refuse a file before it has read all of it, for example with a 413. Safari can then report that the connection broke, so you get `network` and not `http`: say how big a file may be before you send it.

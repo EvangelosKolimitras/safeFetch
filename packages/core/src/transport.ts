@@ -46,10 +46,14 @@ export type Entry = Pick<PerformanceResourceTiming, "name" | "startTime" | "init
 
 /** An answer is looked up as soon as it is there, so older ones can go. */
 const MOST = 250;
+/** How long an answer without a body waits to hear how it came, in milliseconds. It is there sooner, unless something is wrong. */
+const PATIENCE = 100;
 let heard: readonly Entry[] = [];
 /** Whether there is anything to hear: only browsers say the version. */
 let speaks = false;
 let observer: PerformanceObserver | undefined;
+/** Those who wait for what comes next. */
+let waiting: (() => void)[] = [];
 
 /** Keep what was said. */
 export function hear(entries: readonly object[]): void {
@@ -57,6 +61,10 @@ export function hear(entries: readonly object[]): void {
   const told = (entries as readonly Entry[]).filter((entry) => typeof entry.nextHopProtocol === "string");
   speaks ||= told.length > 0;
   heard = [...heard, ...told.filter(({ initiatorType }) => /^(fetch|xml)/.test(initiatorType))].slice(-MOST);
+  if (told.length === 0) return;
+  const woken = waiting;
+  waiting = [];
+  for (const wake of woken) wake();
 }
 
 /** Safari keeps the `#fragment`, the others don't. */
@@ -70,9 +78,12 @@ export class Trace {
   /** Where the answer came from in the end. */
   #from = "";
   #entries: readonly Entry[] = [];
+  /** Nothing follows the headers, so the answer is there before the browser is done with it. */
+  #isBare: boolean;
 
-  constructor(url: string) {
+  constructor(url: string, method = "GET") {
     this.#url = bare(url);
+    this.#isBare = method === "HEAD";
     // An observer, since the list a page keeps by itself is full after 250 files
     if (observer === undefined && typeof PerformanceObserver === "function" && PerformanceObserver.supportedEntryTypes.includes("resource")) {
       observer = new PerformanceObserver((list) => hear(list.getEntries()));
@@ -81,11 +92,13 @@ export class Trace {
   }
 
   /** The answer began. */
-  answered({ url }: Response): void {
+  answered({ url, status }: Response): void {
     this.#from = url || this.#url;
+    // Not by its `body`: Firefox gives an empty one
+    this.#isBare ||= status === 204 || status === 205 || status === 304;
   }
 
-  /** Wait until the browser has said it: when its own list is full, Safari says it one task late. */
+  /** Wait until the browser has said it: a moment without a body, and one task in Safari when its own list is full. */
   async settle(): Promise<void> {
     if (this.#find() || !speaks) return;
     await new Promise((resolve) => {
@@ -94,6 +107,14 @@ export class Trace {
       port1.start();
       port2.postMessage(0);
     });
+    const end = performance.now() + PATIENCE;
+    for (let left = PATIENCE; this.#isBare && left > 0 && !this.#find(); left = end - performance.now()) {
+      // oxlint-disable-next-line no-await-in-loop -- each waits for the next thing the browser says
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, left);
+        waiting.push(() => { clearTimeout(timer); resolve(); });
+      });
+    }
   }
 
   #find(): Entry | undefined {

@@ -33,8 +33,8 @@ export function serve(js: string, done: (findings: readonly Finding[]) => void, 
         if (text !== undefined) return controller.enqueue(encoder.encode(text));
         if (end === "close") return controller.close();
         if (end === "hang") return new Promise(() => {});
-        // Let what was sent arrive first
-        await Bun.sleep(50);
+        // Let what was sent arrive and be read first, also on a slow machine: what breaks off takes the unread part with it
+        await Bun.sleep(500);
         // Bun prints any other reason
         controller.error(undefined);
       },
@@ -59,6 +59,10 @@ export function serve(js: string, done: (findings: readonly Finding[]) => void, 
       case "text": return new Response("hello");
       case "html": return new Response("<h1>Log in</h1>", { headers: { "Content-Type": "text/html" } });
       case "status": return Response.json({ fields: ["name"] }, { status: Number(detail), headers: { "WWW-Authenticate": 'Bearer realm="api"', "Retry-After": "7" } });
+      // As most servers do. One that answers before it has read the file is another matter: see "early"
+      case "refused": await request.arrayBuffer(); return new Response("", { status: 413 });
+      case "early": return new Response("", { status: 413 });
+      case "empty": return new Response(null, { status: 204 });
       case "flaky": return count(url) < 3 ? new Response("", { status: 503 }) : Response.json("at last");
       case "echo": return Response.json({ method: request.method, path: url.pathname, type: request.headers.get("content-type")?.split(";")[0], size: (await request.arrayBuffer()).byteLength });
       case "slow": await Bun.sleep(3000); return Response.json(1);

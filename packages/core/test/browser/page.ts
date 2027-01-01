@@ -43,7 +43,7 @@ const countOf = async (of: string): Promise<unknown> => brief(await api.get("/co
 const big = new Blob([new Uint8Array(2_000_000)], { type: "image/png" });
 
 /** An upload, and whether its progress makes sense: it starts at nothing, and only grows. */
-async function uploaded(url: string, options: { readonly method?: "PUT"; readonly signal?: AbortSignal; readonly timeout?: "300ms" } = {}): Promise<unknown[]> {
+async function uploaded(url: string, options: { readonly method?: "PUT"; readonly signal?: AbortSignal; readonly timeout?: "300ms" | "2s" } = {}): Promise<unknown[]> {
   const seen: number[] = [];
   const sent = await upload(url as "/echo", { body: big, ...options, onUpload: ({ loaded, total }) => void seen.push(total === big.size ? loaded : Number.NaN) });
   return [brief(sent), seen[0], seen.every((one, i) => one >= (seen[i - 1] ?? 0)), sent.ok ? seen.at(-1) : undefined];
@@ -100,7 +100,7 @@ await Promise.all([
   check("events of another origin", [1, 2], () => collect(createClient({ baseUrl: other as "https://a.b" }).sse("/sse/until", { until: "[DONE]" }))),
   check("a loop left early closes its connection", [[1], true], async () => {
     const got = await collect(api.sse("/sse/quiet?id=left"), 1);
-    for (let i = 0; i < 40; i++) { if (brief(await api.get("/closed/left")) === true) break; await wait(50); }
+    for (let i = 0; i < 120; i++) { if (brief(await api.get("/closed/left")) === true) break; await wait(50); }
     return [got, brief(await api.get("/closed/left"))];
   }),
   check("lines", [{ a: 1 }, { a: 2 }, 3], () => collect(api.ndjson("/lines"))),
@@ -111,7 +111,9 @@ await Promise.all([
   check("a packed download", { loaded: 100_000 }, async () => { let last: unknown; await api.get("/zip", { as: "blob", onDownload: (now) => { last = now; } }); return last; }),
   check("an upload", [{ method: "PUT", path: "/echo", type: "image/png", size: big.size }, 0, true, big.size], () => uploaded("/echo", { method: "PUT" })),
   check("an upload to another origin", [{ method: "POST", path: "/echo", type: "image/png", size: big.size }, 0, true, big.size], () => uploaded(`${other}/echo`)),
-  check("an upload refused", ["http", 413], async () => (await uploaded("/status/413"))[0]),
+  check("an upload refused", ["http", 413], async () => (await uploaded("/refused"))[0]),
+  // Safari may say that the connection broke, and over HTTP/3 a browser may get stuck. What counts is that it ends, and how
+  check("an upload refused before it is read", true, async () => { const [got] = await uploaded("/early", { timeout: "2s" }); return [["http", 413], ["network"], ["timeout", "attempt"]].some((one) => String(one) === String(got)) || got; }),
   check("an upload without CORS", ["network"], async () => (await uploaded(`${other}/echo?closed-off`))[0]),
   check("an upload aborted", ["timeout", "signal"], async () => (await uploaded("/slow", { signal: AbortSignal.timeout(100) }))[0]),
   check("an upload with a timeout", ["timeout", "attempt"], async () => (await uploaded("/slow", { timeout: "300ms" }))[0]),
@@ -121,6 +123,8 @@ await Promise.all([
   check("transport: an answer", here, async () => via(await api.get("/user?t=1", { schema: User }))),
   check("transport: a blob", here, async () => via(await api.get("/big?t=1", { as: "blob" }))),
   check("transport: no body", here, async () => via(await api.head("/user?t=2"))),
+  check("transport: a 204", here, async () => via(await api.get("/empty", { as: "none" }))),
+  check("transport: a failure without a body", here, async () => { const got = await api.head("/status/404"); return got.ok || got.match({ http: (e) => e.transport, _: (e) => e.message }); }),
   check("transport: a failure", here, async () => { const got = await api.get("/status/404"); return got.ok || got.match({ http: (e) => e.transport, _: (e) => e.message }); }),
   check("transport: a URL with a #", here, async () => via(await safeFetch("/user?t=3#part"))),
   check("transport: sent elsewhere", here, async () => via(await api.get("/moved?t=1"))),
