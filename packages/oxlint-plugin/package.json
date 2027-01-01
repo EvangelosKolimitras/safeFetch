@@ -1,6 +1,6 @@
 {
   "name": "@osofos/oxlint-plugin-safefetch",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Finds safeFetch results whose failures nobody handles",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/EvangelosKolimitras/safeFetch.git", "directory": "packages/oxlint-plugin" },

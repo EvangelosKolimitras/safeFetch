@@ -22,14 +22,14 @@
     },
     "packages/core": {
       "name": "@osofos/safefetch",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "bin": {
         "safefetch": "dist/cli/index.js",
       },
     },
     "packages/openapi": {
       "name": "@osofos/safefetch-openapi",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "bin": {
         "safefetch-openapi": "dist/cli.js",
       },
@@ -39,7 +39,7 @@
     },
     "packages/oxlint-plugin": {
       "name": "@osofos/oxlint-plugin-safefetch",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@oxlint/plugins": "^1.100.0",
       },

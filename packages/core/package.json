@@ -1,6 +1,6 @@
 {
   "name": "@osofos/safefetch",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "fetch() where every way a request can fail is a typed value you have to handle",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/EvangelosKolimitras/safeFetch.git", "directory": "packages/core" },
