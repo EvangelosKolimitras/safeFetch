@@ -2,6 +2,10 @@
 
 All three packages have the same version. Until 1.0, a new minor version (0.2.0) can break something, and says here what to change.
 
+## 0.1.1
+
+- The library from JSR gave a type error inside its own types when `skipLibCheck` is off. The one from npm never did, and nothing else changed.
+
 ## 0.1.0
 
 The first version:

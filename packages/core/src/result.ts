@@ -110,13 +110,12 @@ export interface Success<Data> {
   readonly headers: ReadonlyHeaders;
 }
 
-/**
- * The request failed. One that can fail in fewer ways, or whose errors have
- * declared shapes, is still a `Failure`: a function that takes any takes it.
- *
- * TypeScript can't work out that `out` is true here, so it has to be told.
- * The tests of what is assignable hold it to that. The next line stays with
- * the published types, which have to say it too.
+// TypeScript can't work out that `out` is true here, so it has to be told. The
+// tests of what is assignable hold it to that. It has to be told in the
+// published types too, and JSR puts the end of a comment on the next line, so
+// what counts there is the first of these two, and the second everywhere else.
+/** @ts-ignore */
+/** The request failed. One that can fail in fewer ways, or whose errors have declared shapes, is still a `Failure`: a function that takes any takes it.
  * @ts-ignore */
 export interface Failure<out Errors = {}, out Kinds extends FailureKind = FailureKind> {
   readonly [RESULT]: true;

@@ -4,10 +4,11 @@
  * it under Node and Bun, with endpoints that the packed generator wrote.
  * Set up the lint rules with `safefetch init`, and see that oxlint finds
  * exactly the mistakes marked in `packages/oxlint-plugin/test/project`. And
- * type-check, test and bundle the example app. What doesn't depend on each
- * other runs at the same time.
+ * type-check, test and bundle the example app. JSR writes the library's types
+ * again in its own way, so the app uses that package too. What doesn't depend
+ * on each other runs at the same time.
  */
-import { cp, mkdir, realpath, rm, symlink } from "node:fs/promises";
+import { cp, mkdir, realpath, rename, rm, symlink } from "node:fs/promises";
 
 const root = new URL("..", import.meta.url).pathname;
 const app = `${root}.cache/package-test`;
@@ -191,7 +192,25 @@ if (said !== "Ada, Not Found: timeout timeout aborted timeout parse network inva
     await Bun.write(`${app}/tsconfig.${i}.json`, JSON.stringify({ compilerOptions, files: ["app.ts"] }));
     await run(`type-checks ${name}`, ["bunx", "tsc", "-p", `${app}/tsconfig.${i}.json`], root);
   }));
-  await Promise.all([run("runs in Node", ["node", "run.mjs"], app), run("runs in Bun", ["bun", "run.mjs"], app)]);
+  await Promise.all([run("runs in Node", ["node", "run.mjs"], app), run("runs in Bun", ["bun", "run.mjs"], app), fromJsr(configs)]);
+}
+
+/** The same app with the package as JSR makes it: `deno pack` has the same code for that. */
+async function fromJsr(configs: Readonly<Record<string, object>>): Promise<void> {
+  const other = `${app}/jsr`, scope = `${other}/node_modules/@osofos`;
+  await mkdir(scope, { recursive: true });
+  await run("packs the library as JSR does", ["env", `DENO_DIR=${root}.cache/deno`, `${root}node_modules/.bin/deno`, "pack", "--allow-dirty", "--output", `${other}/jsr.tgz`], `${root}packages/core`);
+  await run("unpacks it", ["tar", "-xzf", "jsr.tgz"], other);
+  await rename(`${other}/package`, `${scope}/safefetch`);
+  await Bun.write(`${other}/package.json`, JSON.stringify({ name: "app", type: "module" }));
+  await Promise.all(["app.ts", "shop.ts", "app.js", "shop.js", "run.mjs"].map((file) => cp(`${app}/${file}`, `${other}/${file}`)));
+  await Promise.all([
+    ...Object.entries(configs).map(async ([name, compilerOptions], i) => {
+      await Bun.write(`${other}/tsconfig.${i}.json`, JSON.stringify({ compilerOptions: { ...compilerOptions, noEmit: true }, files: ["app.ts"] }));
+      await run(`type-checks JSR's package ${name}`, ["bunx", "tsc", "-p", `${other}/tsconfig.${i}.json`], root);
+    }),
+    run("runs JSR's package in Node", ["node", "run.mjs"], other),
+  ]);
 }
 
 /** The lint rules, in a project of their own for each way to set them up. */

@@ -1,6 +1,6 @@
 {
   "name": "@osofos/safefetch-openapi",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Writes typed safeFetch endpoints and checks from an OpenAPI document",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/EvangelosKolimitras/safeFetch.git", "directory": "packages/openapi" },

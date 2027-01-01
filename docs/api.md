@@ -645,12 +645,7 @@ type ErrorData = { readonly [S in FailureStatus | "4xx" | "5xx"]?: unknown };
 
 ### `Failure`
 
-The request failed. One that can fail in fewer ways, or whose errors have
-declared shapes, is still a `Failure`: a function that takes any takes it.
-
-TypeScript can't work out that `out` is true here, so it has to be told.
-The tests of what is assignable hold it to that. The next line stays with
-the published types, which have to say it too.
+The request failed. One that can fail in fewer ways, or whose errors have declared shapes, is still a `Failure`: a function that takes any takes it.
 
 | Name | Type | |
 |---|---|---|
