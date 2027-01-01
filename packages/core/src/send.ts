@@ -10,7 +10,7 @@ import { delayOf, isPassing, retriesOf } from "./retry.ts";
 import { validate, type Schema } from "./schema.ts";
 import type { Flight, FlightState, Shared } from "./share.ts";
 import { failureClass, isFailureStatus, isSuccess, statusName } from "./status.ts";
-import { Trace } from "./transport.ts";
+import { isBare, Trace } from "./transport.ts";
 import { resolveUrl, type UrlParts } from "./url.ts";
 
 /** A request with everything a client adds to it. */
@@ -232,9 +232,10 @@ export async function send(given: string | URL, options: FullRequest): Promise<S
       if (!response.ok) return { ...await turnedDown(response, method === "HEAD" ? undefined : errors, broken, clock, state?.trace), ...(state && { jitter: state.jitter }) };
       let data: unknown;
       if (as === "response") data = response;
-      else if (as === "none") discard(response);
-      // Without a body there is nothing to read, and nothing to give back
-      else if (method !== "HEAD") {
+      else if (as === "none") {
+        // Cancelled without a body, Safari doesn't say how the answer came. There is nothing to give back either
+        if (method !== "HEAD" && !isBare(code)) discard(response);
+      } else if (method !== "HEAD") {
         try {
           data = await clock.race(read(onDownload === undefined ? response : counted(response, onDownload, (error) => { if (state !== undefined) state.bug = { error }; }), as));
         } catch (cause) {

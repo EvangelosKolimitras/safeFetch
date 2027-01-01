@@ -124,6 +124,7 @@ await Promise.all([
   check("transport: a blob", here, async () => via(await api.get("/big?t=1", { as: "blob" }))),
   check("transport: no body", here, async () => via(await api.head("/user?t=2"))),
   check("transport: a 204", here, async () => via(await api.get("/empty", { as: "none" }))),
+  check("transport: a 204, read", here, async () => via(await api.get("/empty?t=1", { as: "text" }))),
   check("transport: a failure without a body", here, async () => { const got = await api.head("/status/404"); return got.ok || got.match({ http: (e) => e.transport, _: (e) => e.message }); }),
   check("transport: a failure", here, async () => { const got = await api.get("/status/404"); return got.ok || got.match({ http: (e) => e.transport, _: (e) => e.message }); }),
   check("transport: a URL with a #", here, async () => via(await safeFetch("/user?t=3#part"))),

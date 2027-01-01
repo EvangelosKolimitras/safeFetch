@@ -70,6 +70,9 @@ export function hear(entries: readonly object[]): void {
 /** Safari keeps the `#fragment`, the others don't. */
 const bare = (url: string): string => url.replace(/#.*/, "");
 
+/** Whether an answer has no body, whatever its `body` says: Firefox gives an empty one. */
+export const isBare = (status: number): boolean => status === 204 || status === 205 || status === 304;
+
 /** Finds out how one try's answer came. */
 export class Trace {
   readonly #url: string;
@@ -94,8 +97,7 @@ export class Trace {
   /** The answer began. */
   answered({ url, status }: Response): void {
     this.#from = url || this.#url;
-    // Not by its `body`: Firefox gives an empty one
-    this.#isBare ||= status === 204 || status === 205 || status === 304;
+    this.#isBare ||= isBare(status);
   }
 
   /** Wait until the browser has said it: a moment without a body, and one task in Safari when its own list is full. */
